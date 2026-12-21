@@ -1,3 +1,5 @@
+import {readings} from './readings.ts'
+import {additions as legacy} from './legacy-questions.ts'
 import {additions} from './extra-questions.ts'
 import type { Question } from './quiz.ts'
 import { freeze } from './quiz.ts'
@@ -76,13 +78,34 @@ const original:Course = {
     }
   ]
 }
+// Compare individual properties because JSONB may reorder object keys.
+function untouched(q:Question,old:Question){
+  return Object.keys({...q,...old}).every(key=>
+    JSON.stringify(q[key as keyof Question])===JSON.stringify(old[key as keyof Question]))
+}
+
 function expand(c:Course):Course {
-  if(c.bankVersion===2)return c
-  return {...c,bankVersion:2,lessons:c.lessons.map(l=>{
-    const extra=Object.hasOwn(additions,l.id)?additions[l.id]:[]
-    const available=extra.filter(q=>!l.questions.some(old=>old.id===q.id||old.prompt===q.prompt))
-    const body=l.body===original.lessons[0].body?l.body.replace('empat pertanyaan','sepuluh pertanyaan'):l.body
-    return {...l,body,questions:[...l.questions,...available.slice(0,200-l.questions.length)]}
+  if((c.bankVersion??0)>=3)return c
+  return {...c,bankVersion:3,lessons:c.lessons.map(l=>{
+    const base=original.lessons.find(x=>x.id===l.id)
+    if(!base)return l
+    const reading=readings[l.id]
+    const extra=additions[l.id]
+    const questions=l.questions.map(q=>{
+      const old=legacy[l.id].find(v=>v.id===q.id)
+      if(!old||!untouched(q,old))return q
+      return extra.find(v=>v.id===q.id)??q
+    })
+    if(c.bankVersion!==2){
+      const available=extra.filter(q=>!questions.some(old=>old.id===q.id||old.prompt===q.prompt))
+      questions.push(...available.slice(0,200-questions.length))
+    }
+    const unchanged=l.body===base.body||(l.id==='diagnostik'&&l.body===base.body.replace('empat pertanyaan','sepuluh pertanyaan'))
+    return {...l,questions,
+      body:unchanged?reading.body:l.body,
+      example:l.example===base.example?reading.example:l.example,
+      summary:l.summary===base.summary?reading.summary:l.summary,
+      source:unchanged&&l.source===base.source?reading.source:l.source}
   })}
 }
 export const course=freeze(expand(original))
@@ -92,5 +115,5 @@ export function currentCourse(saved:Course):Course {
   const oldDescription='Jawab asesmen awal tentang prasyarat Web Server. Hasil model memilih paket belajar yang dikerjakan berikutnya: penguatan konsep, praktik Apache, atau tantangan multi-domain.'
   const oldBody='Jawab empat pertanyaan awal ini tanpa membuka materi. Asesmen ini mengikuti pertanyaan prasyarat pada perangkat ajar dan dipakai untuk memilih langkah belajar berikutnya.\n\nSetelah jawaban dikirim, aplikasi menghitung ringkasan jawaban dan menjalankan mode rekomendasi yang dipilih pengajar. Mode aturan tidak menggunakan AI; mode demo memakai data sintetis; prediksi Tugas 4 hanya berjalan setelah model aslinya diimpor.'
   return expand({...saved,description:saved.description===oldDescription?course.description:saved.description,
-    lessons:saved.lessons.map(l=>l.id==='diagnostik'&&l.body===oldBody?{...l,body:course.lessons[0].body}:l)})
+    lessons:saved.lessons.map(l=>l.id==='diagnostik'&&l.body===oldBody?{...l,body:original.lessons[0].body}:l)})
 }

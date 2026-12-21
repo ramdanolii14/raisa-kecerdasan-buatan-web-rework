@@ -285,6 +285,23 @@ ORDER BY s.username, t.submitted_at DESC;
 
 `focus` kosong sah ketika seluruh bank terjawab benar. Untuk kasus itu, baca `suggestion.title`. Saat menambah ekspor hasil, gunakan filter pemilik dan peran yang sama dengan kueri di atas. Ambil ID guru dari sesi server. Jangan memakai kode kelas sebagai bukti izin.
 
+## Bacaan sebelum evaluasi
+
+Pada panel murid, buka **Baca materi** dan pilih subjudul di **Isi bacaan**. Tombol **Kerjakan soal** tersedia setelah contoh, ringkasan dan sumber. Saat kuis berlangsung, **Buka bacaan di tab baru** mempertahankan formulir yang sedang diisi. Jangan memulai kuis kedua pada modul yang sama karena tindakan itu mengganti percobaan terbuka.
+
+Acuan utama adalah *Modul Ajar Membangun Web Server*, Danu Winardi dan Dayu Destamy Ariefin, Platform Komputasi Awan, SIJA Fase F, kelas XI semester III. Nomor halaman menghitung halaman PDF dari sampul. Materi aplikasi disusun ulang dari dua pertemuan, masing-masing 12 JP. Sepuluh soal per modul merupakan latihan aplikasi. Penilaian lisan, observasi dan unjuk kerja tetap dilakukan oleh guru.
+
+| Bacaan di aplikasi | Halaman PDF utama | Perangkat pendamping dan fokus |
+| --- | --- | --- |
+| Asesmen awal | 3 sampai 7, 11 sampai 13, 15, 18 | Topik 1, Referensi 1 dan Asesmen 1. Persiapan mesin virtual, alamat, pemasangan paket, penyuntingan dan pengujian |
+| Penguatan konsep | 5, 7, 11 sampai 17, 21 | Topik 1, Referensi 1, Asesmen 1 dan Refleksi 1. Tiga indikator lisan dan peran perangkat lunak |
+| Praktik Apache | 11 sampai 15 | Jobsheet 1, Topik 1, Asesmen 1 dan Refleksi 1. Perubahan direktori situs dan uji dari dua sisi |
+| Multi-domain | 8 sampai 10, 18 sampai 22 | Jobsheet 2, Topik 2, Referensi 2, Asesmen 2 dan Refleksi 2. IP alias, pemetaan direktori, tiga uji akses dan skenario tes akhir |
+
+Referensi 1 dan Referensi 2 berisi daftar media dan sumber lanjutan. Contoh teknis mengikuti jobsheet pada PDF utama. Pada halaman 20, akses melalui jalur /praktik dibedakan dari resolusi nama subdomain. Nama paket PHP lama pada halaman 15 dipertahankan sebagai konteks bacaan. Angka IP halaman 18 sampai 20 adalah contoh pada perangkat ajar, terpisah dari skema tes akhir halaman 21.
+
+Teks bawaan berada di [src/readings.ts](src/readings.ts). Di **Pengaturan > Materi**, awali baris judul bagian dengan `## ` dan pisahkan paragraf dengan baris kosong. [Komponen bacaan](app/murid/reading.tsx) menampilkan teks biasa dan membentuk daftar isi tanpa memasukkan HTML dari editor. Teks contoh HTML ditampilkan sebagai kode. Saat memigrasi data, aplikasi mencocokkan isi bawaan lama per bidang. Teks yang sudah disunting dipertahankan. Jika guru telah mengganti isi modul, periksa kesesuaian bahan kelas dengan soal setelah memperbarui aplikasi.
+
 ## Bank soal dan migrasi
 
 | ID modul | ID lama | ID tambahan | Jumlah bawaan |
@@ -296,7 +313,7 @@ ORDER BY s.username, t.submitted_at DESC;
 
 [Bank awal](src/course.ts) memuat 17 soal. [Tambahan](src/extra-questions.ts) memuat 23 soal. Setiap pemanggilan `item` menerima ID, judul submateri, pertanyaan, pilihan, indeks jawaban benar mulai dari nol, pembahasan, dan bacaan. Fungsi mengubah indeks menjadi nilai opsi sebelum pengacakan. Jika mengurutkan opsi di kode, periksa kembali indeks kunci.
 
-`expand` menambah soal pada modul bawaan yang cocok, mempertahankan soal lama, melewati benturan ID atau teks pertanyaan, dan menghormati batas 200 soal per modul. Kursus dengan `bankVersion: 2` tidak ditambah lagi. Perluasan kelas lama berlangsung saat konfigurasi dibaca dan masuk ke JSONB pada penyimpanan pengaturan berikutnya. Guru dapat mengurangi atau menambah soal sesuai kebutuhan. Modul buatan guru tidak diisi otomatis.
+`expand` menambah soal pada modul bawaan yang cocok, mempertahankan soal lama, melewati benturan ID atau teks pertanyaan, dan menghormati batas 200 soal per modul. Kelas versi 2 hanya memperbarui soal tambahan yang masih identik dengan versi lama. Versi 3 menandai bacaan dan bank yang sudah diperbarui. Perluasan kelas lama berlangsung saat konfigurasi dibaca dan masuk ke JSONB pada penyimpanan pengaturan berikutnya. Guru dapat mengurangi atau menambah soal sesuai kebutuhan. Modul buatan guru tidak diisi otomatis.
 
 Bila menambahkan soal bawaan pada rilis berikutnya, buat langkah migrasi versi baru dan uji kelas lama, kelas yang pernah disunting, serta kelas yang sudah memakai versi terbaru. Hindari mengisi ulang semua soal lama karena guru mungkin sudah menghapus sebagian. Pertahankan ID soal yang maknanya sama. Untuk perubahan kompetensi, pertimbangkan ID baru dan periksa aturan yang merujuk ID tetap.
 

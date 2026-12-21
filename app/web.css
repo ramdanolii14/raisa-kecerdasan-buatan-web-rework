@@ -50,3 +50,13 @@
 .teacher #account span{display:none}
 .teacher #app>*+*{margin-top:18px}
 @media(max-width:700px){.roster{grid-template-columns:1fr}.teacher .tabs a{padding:10px 7px;font-size:13px}}
+.student .reading{padding:clamp(18px,4vw,42px)}
+.student .reading section,.student .contents{margin-top:28px}
+.student .contents,.student .recap{padding:20px;background:#eef6f3;border-radius:12px}
+.student .contents ol{padding-left:22px;margin:8px 0 0}
+.student .contents li{margin:6px 0}
+.student .contents a{font-size:15px}
+.student .chapter{scroll-margin-top:84px}
+.student .chapter p,.student .recap p{margin-top:12px}
+.student .reading pre{padding:16px;background:#143c38;color:#f0f9f4;border-radius:10px;line-height:1.65;overflow-wrap:anywhere}
+.student .reading .citation{color:var(--muted);font-size:14px;margin-top:8px}

@@ -1,3 +1,4 @@
+import Reading from './reading'
 import {classroom} from '../../lib/classroom'
 import {db} from '../../lib/db'
 import {logout} from '../actions'
@@ -40,9 +41,10 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
           {target&&<a href={'/murid?lesson='+target.id}>Buka {target.title}</a>}</section>
         {report.review.length>0&&<section className="panel pad"><h2>Pembahasan</h2>{report.review.map((item:Review,i:number)=>
           <details key={i}><summary>{item.prompt}</summary><p>Jawabanmu: {item.answer.join(', ')}</p><p>{item.explanation}</p></details>)}</section>}
-        {lesson&&start(lesson)}</>:query.quiz?
+        {lesson&&<a href={'/murid?lesson='+lesson.id}>Baca kembali sebelum mengulang</a>}</>:query.quiz?
         attempt&&lesson&&attempt.fingerprint===fingerprint?
         <form action={finish} className="paper"><h1>{lesson.title}</h1>
+          <a href={'/murid?lesson='+lesson.id} target="_blank" rel="noopener">Buka bacaan di tab baru</a>
           <input type="hidden" name="quiz" value={attempt.id}/>
           {(attempt.questions as Question[]).map((q,i)=><fieldset className="panel pad" key={q.id}>
             <legend>{i+1}. {q.prompt}</legend>
@@ -52,10 +54,7 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
           </fieldset>)}
           <button className="primary">Kirim jawaban</button>
         </form>:<p>Soal telah berubah atau sesi sudah ditutup. Buka materi kembali.</p>:
-        lesson?<><h1>{lesson.title}</h1><article className="panel pad reading">
-          <h2>Tujuan belajar</h2><p>{lesson.goal}</p><p className="lines">{lesson.body}</p>
-          {lesson.example&&<pre>{lesson.example}</pre>}<h2>Ringkasan</h2><p>{lesson.summary}</p><small>{lesson.source}</small>
-        </article>{start(lesson)}</>:<>
+        lesson?<><h1>{lesson.title}</h1><Reading lesson={lesson}/>{start(lesson)}</>:<>
         <h1>{topic}</h1>
         {!user.teacher_id&&<form action={join} className="panel pad">
           <label>Kode kelas dari guru<input name="code" placeholder="Contoh K0001" required maxLength={36}/></label>
@@ -63,7 +62,7 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
         <h2>Materi dan evaluasi</h2>
         {lessons.map((l,i)=><section key={l.id} className="panel pad">
           <small>Modul {i+1} · {l.questions.length} soal</small><h3>{l.title}</h3><p>{l.goal}</p>
-          <div className="actions"><a href={'/murid?lesson='+l.id}>Baca materi</a>{start(l)}</div>
+          <div className="actions"><a href={'/murid?lesson='+l.id}>Baca materi</a></div>
         </section>)}
         <h2>Riwayat hasil</h2>
         {history.length===0?<p>Belum ada hasil</p>:history.map(h=><a className="panel pad between" key={h.id} href={'/murid?result='+h.id}>
