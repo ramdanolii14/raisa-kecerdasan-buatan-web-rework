@@ -107,6 +107,23 @@ async function scenario(engine,width,height) {
     await click('Masuk')
     await click('Hasil Belajar')
     assert.match(await el('.score').innerText(),/^100/)
+    if(width===1280){
+      const other=await page.context().newPage()
+      await other.goto('http://localhost:3000/')
+      await other.getByRole('button',{name:'Ganti tema'}).waitFor()
+      await click('Ganti tema')
+      await el('#sync:text-is("Tersimpan")').waitFor()
+      await other.getByRole('button',{name:'Ganti tema'}).click()
+      await other.locator('#sync.failed').waitFor({timeout:6000})
+      await other.close()
+      await click('Keluar')
+      await page.getByText('Buat akun baru').click()
+      await el('[name=username]').fill('second'+Date.now())
+      await el('[name=password]').fill('contoh-kuis-456')
+      await click('Daftar')
+      await click('Hasil Belajar')
+      await page.getByText('Belum ada hasil').waitFor()
+    }
     assert.deepEqual(errors,[])
     console.log(engine.name(),width,height,'lulus')
   }catch(e){
