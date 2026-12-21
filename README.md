@@ -8,11 +8,17 @@ Gunakan Node.js 24, npm, Python 3.12 dan PostgreSQL. Jika sudah memiliki basis d
 
 ### Mesin perhitungan Python
 
-Pastikan `python3 --version` berjalan dari terminal yang menjalankan Next.js. Di Arch Linux gunakan `sudo pacman -S --needed python`. Di Ubuntu atau Debian gunakan `sudo apt install python3`. Pengujian otomatis memakai Python 3.12. Seluruh modul Python yang dipakai tersedia di pustaka standar. Tidak ada paket pip, layanan HTTP tambahan, atau proses pelatihan.
+Gunakan Python 3.12 dengan lingkungan virtual di direktori proyek. Pada Debian atau Ubuntu pasang paket `python3-venv` jika pembuatan lingkungan virtual gagal. Aktifkan lingkungan ini lagi setiap membuka terminal baru.
 
-Jika lokasi interpreter berbeda, isi `SIMA_PYTHON=/lokasi/python3` dalam `.env.local` dan mulai ulang Next.js. Untuk `npm test`, perintah `python3` juga perlu tersedia di PATH. Saat memasang aplikasi pada server, sertakan [engine/sima.py](engine/sima.py) di direktori proyek. Lingkungan hosting harus mengizinkan Node.js menjalankan proses anak.
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-[lib/engine.ts](lib/engine.ts) menjalankan satu proses Python per operasi melalui `execFile`. Data JSON dikirim melalui stdin dan hasil dibaca dari stdout dalam UTF-8. Batas waktu 15 detik dan batas keluaran 32 MiB. Python tidak membuka koneksi basis data. Next.js memeriksa identitas, kelas dan versi konfigurasi, kemudian menyimpan laporan setelah Python berhasil. Jika proses gagal saat penilaian, percobaan tetap terbuka. Periksa interpreter sebelum mengirim ulang jawaban.
+Setelah `npm ci`, perintah `npm run train` melatih model secara lokal. Perintah `npm test`, `npm run dev` dan `npm run build` otomatis melatihnya sebelum mulai. Untuk produksi sertakan direktori engine beserta hasil pelatihan saat build, lalu gunakan interpreter dan versi paket yang sama saat menjalankan `npm start`. Jika diperlukan, arahkan `SIMA_PYTHON` di `.env.local` ke jalur absolut `.venv/bin/python`. Hosting harus mendukung proses anak. Jangan memuat berkas joblib dari unggahan atau sumber lain.
+
+[lib/engine.ts](lib/engine.ts) menjalankan satu proses Python per operasi melalui `execFile`. Data JSON dikirim melalui stdin dan hasil dibaca dari stdout dalam UTF-8. Batas waktu 30 detik dan batas keluaran 32 MiB. Python tidak membuka koneksi basis data. Next.js memeriksa identitas, kelas dan versi konfigurasi, kemudian menyimpan laporan setelah Python berhasil. Jika proses gagal saat penilaian, percobaan tetap terbuka. Periksa interpreter sebelum mengirim ulang jawaban.
 
 | Fungsi dalam engine/sima.py | Tanggung jawab |
 | --- | --- |
@@ -24,7 +30,27 @@ Jika lokasi interpreter berbeda, isi `SIMA_PYTHON=/lokasi/python3` dalam `.env.l
 | `verify` | Menghitung ulang nilai riwayat cadangan lama pada server sebelum dipulihkan atau disimpan |
 | `progress`, `participation` | Menghitung progres modul aktif dan jumlah murid yang sudah atau belum mengirim evaluasi |
 
-Laporan baru menyimpan `engine=python-v1`, `points`, `max`, `passed` dan `passMark` di JSON laporan. Panel guru dan murid memakai batas tuntas saat pengiriman. Perubahan pengaturan berikutnya tidak mengubah nilai lama. Laporan lama tetap dapat dibuka dan tidak dihitung ulang secara massal.
+Laporan baru menyimpan `engine=python-v2`, `points`, `max`, `passed` dan `passMark` di JSON laporan. Panel guru dan murid memakai batas tuntas saat pengiriman. Perubahan pengaturan berikutnya tidak mengubah nilai lama. Laporan lama tetap dapat dibuka dan tidak dihitung ulang secara massal.
+
+### Prediksi kemampuan dan percobaan
+
+[engine/model_ai.py](engine/model_ai.py) melatih `DecisionTreeClassifier(random_state=42)` menggunakan pandas. Data simulasi memuat 23 nilai kuis, yaitu kelipatan lima dari 0 sampai 100 ditambah 59,99 dan 79,99. Tiap nilai dipasangkan dengan jumlah jawaban benar penuh dari 0 sampai 200. Kombinasi sintetis ini mencakup pasangan yang tidak mungkin muncul pada kuis biasa. Tujuannya untuk memastikan bahwa jumlah soal atau bobot berbeda tidak menggeser batas kategori. Scikit-learn menempatkan pemisah di tengah dua nilai latih. Dua nilai tambahan menjaga kategori pada presisi maksimal dua desimal.
+
+`joblib.dump` menyimpan model di `engine/model_sima.pkl`. Setiap pengiriman memanggil `predict` dengan kolom `nilai_kuis` dan `jawaban_benar`. Label latih hanya bergantung pada nilai. Karena itu pohon dapat mengabaikan jumlah jawaban benar. Kategori ini merangkum hasil satu kuis. Data simulasi tidak membuktikan akurasi prediksi kemampuan murid di dunia nyata.
+
+| Nilai akhir | Prediksi | Tindakan |
+| --- | --- | --- |
+| Di bawah 60 | Rendah | Belajar ulang |
+| Mulai 60 sampai di bawah 80 | Sedang | Belajar ulang |
+| Mulai 80 | Tinggi | Kuis selesai, tawarkan modul berikutnya jika ada |
+
+Nilai 80 dengan batas tuntas guru 85 menghasilkan `passed=false` dan `canContinue=true`. Batas guru mengukur target akademik. Prediksi mengatur kesempatan kuis. Daftar bacaan tetap terbuka. Pohon submateri menentukan bagian yang perlu ditinjau berdasarkan soal, sehingga murid kategori Tinggi juga dapat menerima saran perbaikan.
+
+1. [latestQuiz](lib/attempts.ts) mengambil laporan aktif terbaru dengan prediksi untuk murid, kelas dan modul yang sama. Laporan lama tanpa prediksi tidak menghabiskan kesempatan.
+2. `quiz_status` mengizinkan percobaan pertama. Hanya pengiriman yang berhasil disimpan menambah nomor percobaan. Draf yang dibuka ulang tidak dihitung.
+3. Setelah hasil Rendah atau Sedang pada percobaan pertama atau kedua, buka kembali bacaan dan tekan **Saya sudah belajar ulang**. Kolom `reviewed_at` mencatat konfirmasi mandiri ini. Konfirmasi tidak mengukur durasi membaca.
+4. Kategori Tinggi menutup kuis modul tersebut. Setelah tiga hasil di bawah Tinggi kuis juga ditutup. Reset progres yang sudah tersedia mengarsipkan semua hasil kelas dan memulai kembali hitungan. Guru tetap melihat laporan sebelumnya.
+5. Saat membuka dan menyimpan soal, server memeriksa status di dalam transaksi dengan kunci baris akun murid. Pengiriman ganda tidak dihitung dua kali. Laporan menyimpan status pada saat pengiriman.
 
 ### PostgreSQL lokal di Ubuntu atau Debian
 
@@ -68,6 +94,9 @@ Jika sudah menggunakan versi sebelumnya, jalankan langkah berikut setelah mencad
 
 ```sh
 git pull origin main
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 npm ci
 npm run db:init
 npm run dev
@@ -120,7 +149,7 @@ Menu ini berada di **Pengaturan** pada panel guru. Nama komponen di kode adalah 
 | Tujuan | `suggestion.moduleId` | ID modul yang dapat dibuka murid |
 | Nilai | `result.score` | Persentase poin dari seluruh soal yang disajikan |
 
-Pohon ini deterministik untuk bank soal, pilihan soal dan kredit yang sama. Cabang benar menuju simpul berikutnya, cabang salah menuju hasil. Keputusan tidak memakai data latih, probabilitas, riwayat nilai, peringkat kelas, atau parameter model impor.
+Pohon rekomendasi submateri ini terpisah dari klasifikasi kemampuan dan deterministik untuk bank soal, pilihan soal dan kredit yang sama. Cabang benar menuju simpul berikutnya, cabang salah menuju hasil. Keputusan tidak memakai data latih, probabilitas, riwayat nilai, peringkat kelas, atau parameter model impor.
 
 ### Langkah konfigurasi guru
 
@@ -285,6 +314,7 @@ Setelah memperbarui kode, jalankan `npm ci` untuk memasang pustaka ikon dan `npm
 | `fingerprint` | Sidik konfigurasi selama pengerjaan |
 | `questions` | Pertanyaan sesi selama terbuka. Dikosongkan saat hasil disimpan |
 | `submitted_at` | Waktu PostgreSQL saat jawaban diterima. Nilai kosong berarti belum dikirim |
+| `reviewed_at` | Konfirmasi belajar ulang setelah evaluasi |
 | `report` | Dokumen JSONB hasil evaluasi, termasuk jalur, kategori, fokus dan tujuan |
 
 Contoh potongan laporan Sari setelah menjawab d2 dengan keliru. Beberapa properti teknis dan ulasan dihilangkan agar hubungan antarbidang terlihat jelas.
@@ -293,6 +323,9 @@ Contoh potongan laporan Sari setelah menjawab d2 dengan keliru. Beberapa propert
 {
   "title": "Asesmen awal Web Server",
   "score": 90,
+  "prediction": "Tinggi",
+  "attempt": 1,
+  "canContinue": true,
   "total": 10,
   "correct": 9,
   "decision": {

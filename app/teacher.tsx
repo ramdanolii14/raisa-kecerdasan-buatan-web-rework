@@ -42,7 +42,8 @@ export default async function Teacher({user,view}:{user:User,view:string}){
           {rows.filter(row=>row.student_id===student.id).map(({id,report:r,submitted_at})=>
             <details key={id}><summary><span className="report-grade">{r.score}/100</span>{r.title}<small>{r.decision.focus||r.suggestion?.title||r.decision.label.title}</small></summary>
               <small>{submitted_at.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})} WITA · {r.correct} dari {r.total} benar penuh</small>
-              {r.engine&&<p>{r.passed?'Tuntas':'Belum tuntas'} · Batas tuntas {r.passMark}</p>}
+              {r.engine&&<p>{r.passed?'Nilai memenuhi target guru':'Nilai di bawah target guru'} · Batas tuntas {r.passMark}</p>}
+              {r.prediction&&<p>Kemampuan {r.prediction} · Percobaan {r.attempt} dari 3 · {r.canContinue?'Bisa lanjut':r.exhausted?'Percobaan habis':'Belajar ulang'}</p>}
               <h3>Jalur pohon keputusan</h3>
               <DecisionPath decision={r.decision}/>
               <b>{r.decision.label.title}</b><p>{r.suggestion?.reason}</p>

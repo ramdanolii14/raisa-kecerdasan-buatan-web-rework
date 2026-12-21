@@ -46,6 +46,9 @@ function scoring(p:Policy) {
     ${number('penalty','Penalti salah (%)',p.penalty)}${number('decimals','Angka desimal',p.decimals,0,2,'1')}${number('pass','Nilai minimum tuntas',p.pass)}</div>
     ${toggle('partial','Nilai parsial untuk pilihan jamak',p.partial)}
     <small>Proporsi poin = (pilihan benar dikurangi pilihan keliru) ÷ jumlah kunci. Jika hasil nol atau negatif, penalti salah berlaku.</small>
+    <h2>Prediksi kemampuan</h2>
+    <p>Rendah untuk nilai di bawah 60, Sedang mulai 60 sampai di bawah 80, dan Tinggi mulai 80. Murid dapat lanjut saat mencapai Tinggi. Batas tuntas guru dinilai terpisah.</p>
+    <p>Murid memiliki tiga percobaan per modul dan perlu belajar ulang sebelum mencoba lagi.</p>
     <h2>Penyajian kuis</h2>${number('limit','Maksimal soal per sesi (0 untuk semua)',p.limit,0,200,'1')}
     ${toggle('shuffle','Acak urutan soal',p.shuffle)}${toggle('mixOptions','Acak pilihan jawaban',p.mixOptions)}${toggle('review','Tampilkan kunci dan pembahasan setelah kuis',p.review)}
     ${save()}</form>`

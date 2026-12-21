@@ -124,8 +124,21 @@ def recommend(modules, module_id, decision, routes):
     return dict(moduleId=target["id"], action="read", reason=reason, title=target["title"])
 
 
-def evaluate(lesson, modules, routes, questions, answers, policy):
+def quiz_status(prediction=None, attempts=0, reviewed=False):
+    advanced = prediction == "Tinggi"
+    exhausted = attempts >= 3 and not advanced
+    review = not advanced and not exhausted and attempts > 0 and not reviewed
+    return dict(canContinue=advanced, exhausted=exhausted, needsReview=review,
+                canOpen=not advanced and not exhausted and not review)
+
+
+def evaluate(lesson, modules, routes, questions, answers, policy, attempt=1):
+    if __package__:
+        from .model_ai import predict
+    else:
+        from model_ai import predict
     result = grade(questions, answers, policy)
+    prediction = predict(result["score"], result["correct"])
     decision = decide(lesson, result)
     suggestion = recommend(modules, lesson["id"], decision, routes)
     review = []
@@ -135,7 +148,8 @@ def evaluate(lesson, modules, routes, questions, answers, policy):
             review.append(dict(prompt=q["prompt"], answer=row["answer"], credit=credit,
                                feedback=feedback(q, credit), explanation=q["explanation"]))
     return dict(title=lesson["title"], decision=decision, suggestion=suggestion, review=review,
-                engine="python-v1", passMark=policy["pass"],
+                engine="python-v2", passMark=policy["pass"], prediction=prediction, attempt=attempt,
+                **quiz_status(prediction, attempt),
                 **{key: value for key, value in result.items() if key != "rows"})
 
 
@@ -166,7 +180,9 @@ def participation(attempts):
 
 
 if __name__ == "__main__":
-    operations = dict(prepare=prepare, evaluate=evaluate, verify=verify,
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    operations = dict(quiz_status=quiz_status, prepare=prepare, evaluate=evaluate, verify=verify,
                       progress=progress, participation=participation)
     request = json.load(sys.stdin)
     output = operations[request["operation"]](**request["data"])

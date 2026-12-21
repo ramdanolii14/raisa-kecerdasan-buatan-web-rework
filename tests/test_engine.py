@@ -102,3 +102,34 @@ class TestGrade(unittest.TestCase):
         self.assertTrue(verify(history))
         result["score"] = 17
         self.assertFalse(verify(history))
+
+
+class TestAbility(unittest.TestCase):
+    def test_model_edges(self):
+        from engine.model_ai import predict
+        for score, expected in [(0, "Rendah"), (59.99, "Rendah"), (60, "Sedang"),
+                                (79.99, "Sedang"), (80, "Tinggi"), (100, "Tinggi")]:
+            for correct in (0, 5, 10, 200):
+                self.assertEqual(predict(score, correct), expected)
+
+    def test_attempt_rules(self):
+        from engine.sima import quiz_status
+        self.assertTrue(quiz_status()["canOpen"])
+        for label in ("Rendah", "Sedang"):
+            for attempt in (1, 2):
+                self.assertFalse(quiz_status(label, attempt)["canOpen"])
+                self.assertTrue(quiz_status(label, attempt, True)["canOpen"])
+            self.assertTrue(quiz_status(label, 3)["exhausted"])
+            self.assertFalse(quiz_status(label, 3, True)["canOpen"])
+        self.assertTrue(quiz_status("Tinggi", 3)["canContinue"])
+        self.assertFalse(quiz_status("Tinggi", 1, True)["canOpen"])
+
+    def test_weighted_success_and_feedback(self):
+        questions = lesson["questions"]
+        answers = {q["id"]: answer(q, i >= 2) for i, q in enumerate(questions)}
+        report = evaluate(lesson, modules, routes, questions, answers, {**policy, "pass": 85}, 3)
+        self.assertEqual(report["score"], 80)
+        self.assertFalse(report["passed"])
+        self.assertTrue(report["canContinue"])
+        self.assertFalse(report["exhausted"])
+        self.assertEqual(report["decision"]["steps"][0]["id"], "d1")

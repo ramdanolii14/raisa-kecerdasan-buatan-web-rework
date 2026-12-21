@@ -4,7 +4,13 @@ import {readingFor,subtopic,type Decision} from '../src/topic-tree.ts'
 import type {Config,Draft,State,Suggestion} from '../src/state.ts'
 import type {Question,Policy} from '../src/quiz.ts'
 
-type Report={
+export type QuizStatus={canContinue:boolean,exhausted:boolean,needsReview:boolean,canOpen:boolean}
+export function quizStatus(prediction:string|null,attempts:number,reviewed:boolean){
+  return run<QuizStatus>('quiz_status',{prediction,attempts,reviewed})
+}
+
+type Report=QuizStatus & {
+  prediction:'Rendah'|'Sedang'|'Tinggi',attempt:number,
   title:string,score:number,total:number,correct:number,passed:boolean,passMark:number,
   points:number,max:number,decision:Decision,suggestion:Suggestion,engine:string,
   review:{prompt:string,answer:string[],credit:number,feedback:string,explanation:string}[]
@@ -14,7 +20,7 @@ function run<T>(operation:string,data:unknown):Promise<T>{
   return new Promise((resolve,reject)=>{
     const path=join(process.cwd(),'engine','sima.py')
     const child=execFile(process.env.SIMA_PYTHON||'python3',['-I','-X','utf8',path],
-      {timeout:15000,maxBuffer:32*1024*1024,encoding:'utf8',windowsHide:true},(error,stdout)=>{
+      {timeout:30000,maxBuffer:32*1024*1024,encoding:'utf8',windowsHide:true},(error,stdout)=>{
         if(error)return reject(new Error('Mesin Python gagal menjalankan '+operation+' ('+error.code+'). Periksa SIMA_PYTHON.'))
         try{resolve(JSON.parse(stdout))}catch{reject(new Error('Keluaran Python tidak valid.'))}
       })
@@ -27,7 +33,7 @@ export function prepare(questions:readonly Question[],policy:Policy){
   return run<Question[]>('prepare',{questions,policy})
 }
 
-export function evaluate(config:Config,draft:Draft){
+export function evaluate(config:Config,draft:Draft,attempt=1){
   const {course:{lessons},policy,setup:{routes}}=config
   const lesson=lessons.find(l=>l.id===draft.moduleId)
   if(!lesson)throw new Error('Modul tidak ditemukan.')
@@ -36,7 +42,7 @@ export function evaluate(config:Config,draft:Draft){
   return run<Report>('evaluate',{
     lesson:{id:lesson.id,title:lesson.title,summary:lesson.summary,questions:bank},
     modules:lessons.map(({id,title})=>({id,title})),routes,policy,
-    questions:draft.questions,answers:draft.responses
+    attempt,questions:draft.questions,answers:draft.responses
   })
 }
 

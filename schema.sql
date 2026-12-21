@@ -45,4 +45,5 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS temporary boolean NOT NULL DEFAULT
 CREATE INDEX IF NOT EXISTS students_by_teacher ON accounts(teacher_id);
 CREATE INDEX IF NOT EXISTS reports_by_teacher ON student_attempts(owner_id,submitted_at DESC) WHERE submitted_at IS NOT NULL;
 ALTER TABLE student_attempts ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE student_attempts ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
 COMMIT;

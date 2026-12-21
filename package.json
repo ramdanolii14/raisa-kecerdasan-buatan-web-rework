@@ -6,6 +6,10 @@
     "node": ">=24"
   },
   "scripts": {
+    "train": "node scripts/train.mjs",
+    "predev": "npm run train",
+    "prebuild": "npm run train",
+    "pretest": "npm run train",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

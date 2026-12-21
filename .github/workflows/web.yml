@@ -26,6 +26,7 @@ jobs:
           "$bin/initdb" -D "$RUNNER_TEMP/pgdata" -U raisa --auth=scram-sha-256 --pwfile="$RUNNER_TEMP/pgpass-init"
           "$bin/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$RUNNER_TEMP/postgres.log" -o "-h 127.0.0.1 -p 55432 -k $RUNNER_TEMP" -w start
           PGPASSWORD=test "$bin/createdb" -h 127.0.0.1 -p 55432 -U raisa raisa
+      - run: python3 -m pip install -r requirements.txt
       - run: npm ci --no-audit --no-fund
       - run: npm run db:init
       - run: npm test

@@ -1,5 +1,5 @@
 export default {
-  outputFileTracingIncludes:{'/*':['./engine/sima.py']},
+  outputFileTracingIncludes:{'/*':['./engine/sima.py','./engine/model_ai.py','./engine/model_sima.pkl']},
   poweredByHeader:false,
   devIndicators:false,
   experimental:{serverActions:{bodySizeLimit:'6mb'}},

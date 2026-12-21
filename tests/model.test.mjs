@@ -11,7 +11,7 @@ test('Soal buatan guru mengarahkan ke bacaan khusus',async()=>{
     {moduleId:lesson.id,questions:[q],responses:{custom:[q.options.find(v=>!q.keys.includes(v))]}})
   assert.equal(report.decision.focus,q.topic)
   assert.equal(report.suggestion.reason,q.reading)
-  assert.equal(report.engine,'python-v1')
+  assert.equal(report.engine,'python-v2')
 })
 test('Tujuan yang tidak ada ditolak',()=>{
   const setup={...initial.config.setup,routes:{...initial.config.setup.routes,practice:'missing'}}

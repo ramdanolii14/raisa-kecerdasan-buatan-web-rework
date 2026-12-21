@@ -7,3 +7,5 @@ node_modules/
 next-env.d.ts
 screenshots/
 *.tsbuildinfo
+.venv/
+engine/model_sima.pkl

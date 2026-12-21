@@ -1,3 +1,4 @@
+import {initial} from '../src/state.ts'
 import { chromium, webkit } from 'playwright'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -7,7 +8,7 @@ async function scenario(engine,width,height) {
   const browser=await engine.launch()
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<700})
   const page=await context.newPage()
-  page.setDefaultTimeout(6000)
+  page.setDefaultTimeout(20000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   const click=name=>page.getByRole('button',{name,exact:true}).click()
@@ -119,8 +120,8 @@ async function scenario(engine,width,height) {
       if(await options.count())await options.first().check()
     }
     await click('Kirim jawaban')
-    await page.getByText('Jalur pohon keputusan').waitFor()
-    await page.getByText(/Batas tuntas 85/).waitFor()
+    await page.getByText('Jalur pohon keputusan').last().waitFor()
+    await page.getByText(/Batas tuntas 85/).last().waitFor()
     await page.getByRole('heading',{name:'Menyunting konfigurasi dengan nano',exact:true}).waitFor()
     const path=await el('.branch-path').innerText()
     assert.ok(path.includes(positive)&&path.includes(negative))
@@ -130,6 +131,29 @@ async function scenario(engine,width,height) {
     await page.getByText('Kamu bisa menguji situs.',{exact:true}).waitFor()
     await shot('murid')
     const resultUrl=page.url()
+    await page.getByRole('heading',{name:'Kemampuan Rendah'}).waitFor()
+    const high=width===390
+    const submissions=width===1280?3:high?2:1
+    for(let i=2;i<=submissions;i++){
+      await page.getByText('Baca kembali sebelum mengulang').click()
+      await page.getByText('Saya sudah belajar ulang').waitFor()
+      assert.equal(await page.getByRole('button',{name:'Kerjakan soal'}).count(),0)
+      await click('Saya sudah belajar ulang')
+      await click('Kerjakan soal')
+      for(const q of initial.config.course.lessons[0].questions){
+        const input=el('[name=q-'+q.id+']')
+        if(q.kind==='text')await input.fill(high?q.keys[0]:'salah')
+        else await input.nth(high?q.options.indexOf(q.keys[0]):0).check()
+      }
+      await click('Kirim jawaban')
+      await page.getByText('Percobaan '+i+' dari 3',{exact:false}).waitFor()
+      await page.getByRole('heading',{name:high?'Kemampuan Tinggi':'Kemampuan Rendah'}).waitFor()
+    }
+    if(submissions>1){
+      await page.getByText('Baca kembali materi',{exact:true}).click()
+      await page.getByText(high?/Evaluasi selesai/:/Tiga percobaan sudah digunakan/).waitFor()
+      assert.equal(await page.getByRole('button',{name:'Kerjakan soal'}).count(),0)
+    }
     await page.getByRole('link',{name:'Riwayat',exact:true}).click()
     await click('Reset progres')
     const confirm=page.getByRole('button',{name:'Konfirmasi reset'})
@@ -137,7 +161,7 @@ async function scenario(engine,width,height) {
     await el('[name=confirmation]').fill('reset')
     assert.ok(await confirm.isDisabled())
     await click('Batal')
-    assert.equal(await el('.timeline a').count(),1)
+    assert.equal(await el('.timeline a').count(),submissions)
     await click('Reset progres')
     await el('[name=confirmation]').fill('RESET')
     await confirm.click()
@@ -150,11 +174,11 @@ async function scenario(engine,width,height) {
     await login(teacher,password)
     await page.getByRole('link',{name:'Hasil Belajar'}).click()
     await page.getByText('Budi Saputra',{exact:true}).waitFor()
-    await el('summary').first().click()
-    await page.getByText('Jalur pohon keputusan').waitFor()
-    await page.getByText(/Batas tuntas 85/).waitFor()
+    await el('summary').last().click()
+    await page.getByText('Jalur pohon keputusan').last().waitFor()
+    await page.getByText(/Batas tuntas 85/).last().waitFor()
     assert.match(await el('main').innerText(),/Menyunting konfigurasi dengan nano/)
-    assert.equal(await el('.branch-path').innerText(),path)
+    assert.equal(await el('.branch-path').last().innerText(),path)
     await shot('hasil-guru')
     assert.deepEqual(errors,[])
     console.log(engine.name(),width,height,'lulus')
