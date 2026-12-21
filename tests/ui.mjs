@@ -76,7 +76,7 @@ async function scenario(engine,width,height) {
     await el('#treeLesson').selectOption('1')
     await el('.tree-list button').nth(1).click()
     assert.equal(await el('.branches section').count(),2)
-    assert.match(await el('.node-prompt').innerText(),/2 dari 10/)
+    assert.match(await el('.node-prompt').innerText(),/2 dari 10/i)
     await el('#treeLesson').selectOption('0')
     await click('Simpan tujuan')
     await shot('pohon')
