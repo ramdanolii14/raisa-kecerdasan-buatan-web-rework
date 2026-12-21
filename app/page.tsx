@@ -18,7 +18,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{view?:s
     <form action={replacePassword}>
       <label>Kata sandi baru<input name="new" autoComplete="new-password" type="password" minLength={10} maxLength={128} required/></label>
       <label>Ulangi kata sandi<input name="repeat" autoComplete="new-password" type="password" minLength={10} maxLength={128} required/></label>
-      <small>Minimal 10 karakter. Jangan gunakan awalan Raisa-.</small>
+      <small>Minimal 10 karakter. Jangan gunakan awalan SIMA-.</small>
       {query.error&&<p role="alert">Periksa panjang, awalan, dan kecocokan kedua kata sandi.</p>}
       <button className="primary">Simpan kata sandi</button>
     </form>
@@ -31,14 +31,14 @@ export default async function Page({searchParams}:{searchParams:Promise<{view?:s
   }
   return <div className="entry">
     <section className="cover">
-      <strong>Raisa</strong>
+      <strong>SIMA</strong>
       <div><small>PLATFORM KOMPUTASI AWAN / KELAS XI</small>
       <h1>Membangun<br/>Web Server</h1>
       <p>Mulai dari sepuluh pertanyaan awal. Temukan konsep yang perlu ditinjau sebelum praktik Apache dan konfigurasi beberapa domain.</p></div>
       <div className="diagram" aria-hidden="true"/>
     </section>
     <section className="auth">
-      <h2>Masuk ke Raisa</h2>
+      <h2>Masuk ke SIMA</h2>
       <p>Gunakan akun sekolah. Murid memperoleh nama pengguna dan kata sandi awal dari guru.</p>
       <form action={authenticate}>
         <label>Nama pengguna<input name="username" required autoComplete="username" maxLength={40}/></label>

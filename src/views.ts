@@ -22,11 +22,11 @@ export function shell(s:State,page:number,content:string) {
   const nav=pages.map(([name,i,short],n)=>`<button type="button" data-act="nav" data-id="${n}" aria-label="${name}" ${n===page?'aria-current="page"':''}>
     ${icon(i,20)}<span>${name}</span><small>${short}</small></button>`).join('')
   return `<aside>
-    <div class="brand"><b>${icon('Layers3',23)}</b><div>Raisa<small>Ruang Belajar Adaptif</small></div></div>
+    <div class="brand"><b>${icon('Layers3',23)}</b><div>SIMA<small>Ruang Belajar Adaptif</small></div></div>
     <nav aria-label="Navigasi utama">${nav}</nav>
   </aside>
   <div class="workspace">
-    <header><div class="row"><span class="mobilebrand">${icon('Layers3',23)} Raisa</span><span class="desk">${pages[page][0]}</span></div>
+    <header><div class="row"><span class="mobilebrand">${icon('Layers3',23)} SIMA</span><span class="desk">${pages[page][0]}</span></div>
       <div class="row"><button type="button" class="bare status" data-act="tree">${icon('SlidersHorizontal',16)}<span>Pohon keputusan</span></button>
       ${tool('theme','Ganti tema',document.documentElement.dataset.theme==='dark'?'Sun':'Moon')}<button type="button" data-act="logout">Keluar</button></div>
     </header><main tabindex="-1">${content}</main></div>`

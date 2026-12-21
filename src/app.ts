@@ -105,7 +105,7 @@ async function handle(action:string,id:string,button:HTMLElement) {
 case 'importCourse':case 'restore':await importData(action);break
     case 'backup':case 'exportCourse':{
       const all=action==='backup'
-      const ok=await download(all?'cadangan-raisa.json':'kelas-raisa.json',all?state:{kind:'raisa-course-1',config:c})
+      const ok=await download(all?'cadangan-sima.json':'kelas-sima.json',all?state:{kind:'raisa-course-1',config:c})
       if(ok) note('Ekspor berhasil.')
       break
     }

@@ -1,4 +1,4 @@
-name: Uji Raisa Web
+name: Uji SIMA
 on: [push, workflow_dispatch]
 permissions:
   contents: read

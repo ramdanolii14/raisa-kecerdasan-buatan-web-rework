@@ -18,7 +18,7 @@ export default async function Teacher({user,view}:{user:User,view:string}){
     ORDER BY t.submitted_at DESC`,[user.id])).rows:[]
   const completed=students.filter(s=>s.attempts)
   return <div className="teacher">
-    <header><strong>Raisa / Guru</strong><div className="row"><span>{user.username}</span><form action={logout}><button>Keluar</button></form></div></header>
+    <header><strong>SIMA / Guru</strong><div className="row"><span>{user.username}</span><form action={logout}><button>Keluar</button></form></div></header>
     <main>
       <div className="between"><div><small>Kode kelas</small><strong className="room">{user.room_code}</strong></div>
         <div>{completed.length} dari {students.length} murid sudah mengerjakan</div></div>

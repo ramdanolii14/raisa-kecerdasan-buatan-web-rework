@@ -1,10 +1,10 @@
-# Raisa Web
+# SIMA
 
-Aplikasi belajar Web Server kelas XI dengan Next.js App Router, TypeScript, dan PostgreSQL. Versi web ini mengadaptasi [Raisa 1.0.1](https://github.com/ramdanolii14/Kecerdasan-Buatan-Rework/tree/v1.0.1). Guru mengatur materi dan melihat laporan kelas. Murid mengerjakan evaluasi dan membaca rekomendasi submateri.
+SIMA (Sistem Informasi Materi Adaptif) adalah aplikasi belajar Web Server kelas XI dengan Next.js App Router, TypeScript, dan PostgreSQL. Versi web ini mengadaptasi [versi desktop 1.0.1](https://github.com/ramdanolii14/Kecerdasan-Buatan-Rework/tree/v1.0.1). Guru mengatur materi dan melihat laporan kelas. Murid mengerjakan evaluasi dan membaca rekomendasi submateri.
 
 ## Menjalankan aplikasi
 
-Gunakan Node.js 24, npm, dan PostgreSQL. Jika sudah memiliki basis data untuk Raisa, langsung lanjut ke pengaturan koneksi.
+Gunakan Node.js 24, npm, dan PostgreSQL. Jika sudah memiliki basis data untuk SIMA, langsung lanjut ke pengaturan koneksi.
 
 ### PostgreSQL lokal di Ubuntu atau Debian
 
@@ -59,7 +59,7 @@ Gunakan akun guru yang sudah ada. `db:init` membaca `schema.sql` di dalam transa
 psql -h 127.0.0.1 -U raisa -d raisa -c 'SELECT current_user, current_database()'
 ```
 
-Buka [Raisa lokal](http://localhost:3000). Pada server produksi, gunakan kredensial khusus, HTTPS, `APP_HTTPS=true`, pencadangan PostgreSQL, `npm run build` dan `npm start`. Aplikasi perlu akses baca ke `assets/icons.svg` dari direktori kerja. Simpan konfigurasi rahasia di luar Git.
+Buka [SIMA lokal](http://localhost:3000). Pada server produksi, gunakan kredensial khusus, HTTPS, `APP_HTTPS=true`, pencadangan PostgreSQL, `npm run build` dan `npm start`. Aplikasi perlu akses baca ke `assets/icons.svg` dari direktori kerja. Simpan konfigurasi rahasia di luar Git.
 
 ## Peran, akun dan kelas
 
@@ -73,8 +73,8 @@ Buka [Raisa lokal](http://localhost:3000). Pada server produksi, gunakan kredens
 | Melihat kunci | Editor soal | Pembahasan sesuai kebijakan sesudah mengirim |
 
 1. Guru masuk ke **Murid**, mengisi nama lengkap dan nama pengguna, lalu memilih **Buat akun murid**. Nama pengguna dinormalisasi ke huruf kecil dan harus unik di seluruh aplikasi. Panjangnya 3 hingga 40 karakter dari huruf Latin, angka, titik, garis bawah dan tanda hubung.
-2. Server membuat kata sandi awal dengan pola `Raisa-<12 karakter acak>`. Akhiran berasal dari sembilan byte acak dalam format base64url. Setiap akun menerima nilai berbeda. Salin sebelum meninggalkan halaman dan berikan hanya kepada murid terkait.
-3. PostgreSQL menyimpan hash scrypt dan salt. Kolom `temporary` menandai kewajiban mengganti kata sandi. Kata sandi baru harus sama pada kedua kolom, sepanjang 10 hingga 128 karakter dan tidak diawali `Raisa-`.
+2. Server membuat kata sandi awal dengan pola `SIMA-<12 karakter acak>`. Akhiran berasal dari sembilan byte acak dalam format base64url. Setiap akun menerima nilai berbeda. Salin sebelum meninggalkan halaman dan berikan hanya kepada murid terkait.
+3. PostgreSQL menyimpan hash scrypt dan salt. Kolom `temporary` menandai kewajiban mengganti kata sandi. Kata sandi baru harus sama pada kedua kolom, sepanjang 10 hingga 128 karakter dan tidak diawali `SIMA-`.
 4. Guru dapat membuka nama murid, memilih **Atur ulang akses**, lalu membuat kata sandi baru. Sesi lama dicabut. Riwayat belajar tetap ada.
 5. Kode kelas mudah dibaca. Kolom `room_code` menggunakan huruf K dan ID akun guru dengan minimal empat digit. ID 7 menghasilkan `K0007`. ID 12345 menghasilkan `K12345`. Kode ini pengenal publik. Pemeriksaan izin selalu memakai sesi dan relasi akun.
 6. Akun baru langsung memiliki `teacher_id`. Murid lama tanpa guru masih bisa memasukkan kode sekali. Setelah terhubung, server menolak permintaan ganti kelas melalui formulir itu. Kolom UUID lama, bila ada, tidak dipakai lagi.

@@ -62,7 +62,7 @@ export async function manageStudent(_: {message:string,password:string},form:For
   const name=String(form.get('name')??'').trim()
   if(!id&&(!/^[a-z0-9._-]{3,40}$/.test(username)||!name||name.length>100))
     return {message:'Periksa nama lengkap dan nama pengguna.',password:''}
-  const password='Raisa-'+randomBytes(9).toString('base64url')
+  const password='SIMA-'+randomBytes(9).toString('base64url')
   const hash=await hashPassword(password)
   if(id){
     const changed=await db.query(`WITH changed AS (
@@ -87,7 +87,7 @@ export async function replacePassword(form:FormData){
   const user=await session()
   if(!user?.temporary||user.role!=='student')redirect('/')
   const password=String(form.get('new')??'')
-  if(password.length<10||password.length>128||password!==form.get('repeat')||password.startsWith('Raisa-'))
+  if(password.length<10||password.length>128||password!==form.get('repeat')||/^(SIMA|Raisa)-/.test(password))
     redirect('/?error=password')
   const token=(await cookies()).get('raisa')?.value
   const updated=await db.query(`UPDATE accounts a SET password_hash=$1,temporary=false

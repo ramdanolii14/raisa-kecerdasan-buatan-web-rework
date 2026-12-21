@@ -43,5 +43,5 @@ export default function Workspace({user}:{user:User}){
     return ()=>{controller.abort();cleanup()}
   },[user])
   return <><div id="account"><span>{user.username}</span><small role="status" id="sync">Tersimpan</small></div>
-    <div id="app"/><dialog aria-label="Raisa"/><div id="toast" role="status"/></>
+    <div id="app"/><dialog aria-label="SIMA"/><div id="toast" role="status"/></>
 }

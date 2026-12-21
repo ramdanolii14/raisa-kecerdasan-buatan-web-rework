@@ -25,7 +25,7 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
     <input type="hidden" name="owner" value={owner}/><input type="hidden" name="lesson" value={l.id}/>
     <button className="primary">Kerjakan soal</button></form>
   return <div className="student">
-    <header><a href="/murid">Raisa / Murid</a><div className="row">
+    <header><a href="/murid">SIMA / Murid</a><div className="row">
 
       <form action={logout}><button>Keluar</button></form></div></header>
     <main>

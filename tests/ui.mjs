@@ -24,6 +24,7 @@ async function scenario(engine,width,height) {
     execFileSync('node',['scripts/teacher.mjs',teacher],{env:{...process.env,RAISA_PASSWORD:password}})
     async function login(name,pass){
       await page.goto('http://localhost:3000/')
+      assert.equal(await page.title(),'SIMA')
       await el('[name=username]').fill(name)
       await el('[name=password]').fill(pass)
       await click('Masuk')
@@ -37,7 +38,7 @@ async function scenario(engine,width,height) {
     await el('[name=username]').fill(student)
     await click('Buat akun murid')
     const temporary=await el('code').innerText()
-    assert.match(temporary,/^Raisa-/)
+    assert.match(temporary,/^SIMA-/)
     await page.getByRole('link',{name:'Pengaturan'}).click()
     await click('Bank soal')
     await click('Tambah soal')
