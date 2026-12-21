@@ -2,37 +2,49 @@ import DecisionPath from '../decision-path'
 import Reading from './reading'
 import {classroom} from '../../lib/classroom'
 import {db} from '../../lib/db'
-import {logout} from '../actions'
+import Navbar from '../navbar'
+import Reset from './reset'
+import {BookOpen,ArrowRight,CircleCheck,History,ClipboardList,Network,Server,Layers,Monitor} from 'lucide-react'
 import {begin,finish,join} from './actions'
 import type {Question} from '../../src/quiz'
 import type {Lesson} from '../../src/course'
 
-type Query={lesson?:string,quiz?:string,result?:string,error?:string}
+type Query={view?:string,reset?:string,lesson?:string,quiz?:string,result?:string,error?:string}
 type Review={prompt:string,answer:string[],credit:number,feedback?:string,explanation:string}
 export default async function Student({searchParams}:{searchParams:Promise<Query>}){
   const query=await searchParams
   const {user,config,owner,teacher,fingerprint}=await classroom()
   const {lessons,topic}=config.course
+  const showHistory=query.view==='history'
+  const progress=(await db.query(`SELECT DISTINCT module_id FROM student_attempts
+    WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NOT NULL AND archived_at IS NULL`,[user.id,owner])).rows
+  const done=new Set(progress.map(p=>p.module_id))
+  const count=lessons.filter(l=>l.questions.length&&done.has(l.id)).length
+  const total=lessons.filter(l=>l.questions.length).length
   const history=(await db.query(`SELECT id,report->>'title' AS title,report->>'score' AS score,submitted_at
-    FROM student_attempts WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NOT NULL
+    FROM student_attempts WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NOT NULL AND archived_at IS NULL
     ORDER BY submitted_at DESC LIMIT 50`,[user.id,owner])).rows
   const attempt=(query.quiz||query.result)?(await db.query(`SELECT * FROM student_attempts
-    WHERE student_id=$1 AND owner_id=$2 AND id::text=$3`,[user.id,owner,query.quiz||query.result])).rows[0]:null
+    WHERE student_id=$1 AND owner_id=$2 AND archived_at IS NULL AND id::text=$3`,[user.id,owner,query.quiz||query.result])).rows[0]:null
   const lesson=lessons.find(l=>l.id===(attempt?.module_id??query.lesson))
   const report=attempt?.report
   const target=lessons.find(l=>l.id===report?.suggestion?.moduleId)
   const start=(l:Lesson)=>l.questions.length>0&&<form action={begin}>
     <input type="hidden" name="owner" value={owner}/><input type="hidden" name="lesson" value={l.id}/>
-    <button className="primary">Kerjakan soal</button></form>
+    <button className="primary"><ClipboardList size={18}/>Kerjakan soal</button></form>
   return <div className="student">
-    <header><a href="/murid">SIMA / Murid</a><div className="row">
-
-      <form action={logout}><button>Keluar</button></form></div></header>
-    <main>
-      <small>{user.full_name||user.username} · {teacher?'Kelas '+teacher:'Kelas bawaan'}</small>
-      {query.error&&<p role="alert">{query.error==='code'?'Kode kelas tidak ditemukan.':query.error==='answer'?'Lengkapi semua jawaban dengan format yang sesuai.':'Kelas atau soal berubah. Buka kembali materi.'}</p>}
-      {report?<><h1>Hasil evaluasi</h1>
-        <section className="panel pad"><h2>{report.title}</h2>
+    <Navbar role="student" name={user.full_name||user.username} active={showHistory||report?'Riwayat':'Materi'}/>
+    <main className={!query.lesson&&!query.quiz&&!report?'overview':''}>
+      {query.error&&<p role="alert">{query.error==='reset'?'Konfirmasi tidak sesuai. Progres tidak diubah.':query.error==='code'?'Kode kelas tidak ditemukan.':query.error==='answer'?'Lengkapi semua jawaban dengan format yang sesuai.':'Kelas atau soal berubah. Buka kembali materi.'}</p>}
+      {showHistory?<><div className="between page-intro">
+        <div><small>Evaluasi</small><h1>Riwayat hasil</h1></div>
+        <Reset owner={owner} student={user.id}/></div>
+        {query.reset==='done'&&<p className="success-note" role="status">Progres telah direset. Kamu bisa mulai dari awal.</p>}
+        {history.length===0?<div className="panel blank"><History/><b>Belum ada hasil</b><a href="/murid">Buka materi</a></div>:
+          <div className="panel timeline">{history.map(h=><a key={h.id} href={'/murid?result='+h.id}>
+            <span className="avatar"><ClipboardList size={19}/></span><span className="grow">{h.title}<small>{h.submitted_at.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})} WITA</small></span><b>{h.score} / 100</b><ArrowRight size={17}/></a>)}</div>}
+        </>:report?<><h1>Hasil evaluasi</h1>
+        <section className="panel pad result-head"><h2>{report.title}</h2>
           <div className="score">{report.score} / 100</div><p>{report.correct} dari {report.total} jawaban benar penuh</p></section>
         <section className="panel pad"><h2>Jalur pohon keputusan</h2>
           <DecisionPath decision={report.decision}/>
@@ -58,18 +70,26 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
           <button className="primary">Kirim jawaban</button>
         </form>:<p>Soal telah berubah atau sesi sudah ditutup. Buka materi kembali.</p>:
         lesson?<><h1>{lesson.title}</h1><Reading lesson={lesson}/>{start(lesson)}</>:<>
-        <h1>{topic}</h1>
+        <section className="course-cover">
+          <div><small>{teacher?'Kelas '+teacher:'Kelas mandiri'}</small><h1>{topic}</h1>
+            <p>{count} dari {total} modul sudah dikerjakan</p>
+            <progress aria-label="Progres modul" value={count} max={total||1}/></div>
+          <div className="course-art" aria-hidden="true"><Server size={62}/><Network size={42}/></div>
+        </section>
         {!user.teacher_id&&<form action={join} className="panel pad">
           <label>Kode kelas dari guru<input name="code" placeholder="Contoh K0001" required maxLength={36}/></label>
           <button>Gabung kelas</button></form>}
-        <h2>Materi dan evaluasi</h2>
-        {lessons.map((l,i)=><section key={l.id} className="panel pad">
-          <small>Modul {i+1} · {l.questions.length} soal</small><h3>{l.title}</h3><p>{l.goal}</p>
-          <div className="actions"><a href={'/murid?lesson='+l.id}>Baca materi</a></div>
-        </section>)}
-        <h2>Riwayat hasil</h2>
-        {history.length===0?<p>Belum ada hasil</p>:history.map(h=><a className="panel pad between" key={h.id} href={'/murid?result='+h.id}>
-          <span>{h.title}<small>{h.submitted_at.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})} WITA</small></span><b>{h.score} / 100</b></a>)}
+        <div className="between"><h2>Materi dan evaluasi</h2><a href="/murid?view=history" className="row"><History size={16}/>Riwayat hasil</a></div>
+        <div className="course-grid">{lessons.map((l,i)=>{
+          const Icon=[Monitor,BookOpen,Server,Layers][i%4]
+          return <section key={l.id} className="panel course-card">
+            <div className="row"><span className="avatar"><Icon size={20}/></span>
+              <small className="grow">Modul {String(i+1).padStart(2,'0')}</small>
+              {done.has(l.id)&&<span className="tag"><CircleCheck size={14}/>Dikerjakan</span>}</div>
+            <h3>{l.title}</h3><p>{l.goal}</p>
+            <div className="between"><small>{l.questions.length} soal</small><a aria-label="Baca materi" href={'/murid?lesson='+l.id}>Baca materi <ArrowRight size={16}/></a></div>
+          </section>
+        })}</div>
       </>}
       {(query.lesson||query.quiz||query.result)&&<p><a href="/murid">Kembali ke daftar materi</a></p>}
     </main>

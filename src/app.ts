@@ -3,7 +3,7 @@ import type { Question } from './quiz.ts'
 import { rulesOnly, checkConfig, initial, validateState } from './state.ts'
 import type { State, Config } from './state.ts'
 import { btn, current, esc } from './views.ts'
-import { settings, readForm, lessonForm, questionForm, keyFields, optionField } from './studio.ts'
+import { treeView, settings, readForm, lessonForm, questionForm, keyFields, optionField } from './studio.ts'
 import { download, migrate, pickFile, readJson } from './storage.ts'
 
 export function mount(saved:State,persist:(s:State)=>void,signal:AbortSignal){
@@ -78,11 +78,24 @@ async function importData(action:string) {
     commit({...next,draft:null});bankId='';tab=0;render();note('Data berhasil diimpor.')
   })
 }
+function showNode(index:number){
+  const selector=root.querySelector<HTMLSelectElement>('#treeLesson')!
+  const view=root.querySelector<HTMLElement>('#treeView')!
+  view.innerHTML=treeView(state.config,Number(selector.value),index)
+  const active=view.querySelector<HTMLButtonElement>('[aria-pressed=true]')
+  if(active){
+    active.focus({preventScroll:true})
+    const list=active.parentElement!
+    list.scrollTop=active.offsetTop-list.clientHeight/2
+    list.scrollLeft=active.offsetLeft-list.clientWidth/2
+  }
+}
 async function handle(action:string,id:string,button:HTMLElement) {
   const {config:c,draft:d}=state, k=c.course, lessons=k.lessons, l=bank()
   const editQuestions=(qs:readonly Question[])=>update({...c,course:{...k,lessons:lessons.map(m=>m.id===l.id?{...m,questions:qs}:m)}})
   const editLessons=(items:typeof lessons)=>update({...c,course:{...k,lessons:items}})
   switch(action) {
+    case 'node':showNode(Number(id));break
     case 'tab':tab=+id;render();break
     case 'cancel':dialog.close();break
     case 'confirm':{const next=pending;pending=undefined;dialog.close();next?.();break}
@@ -121,6 +134,7 @@ document.addEventListener('change',e=>{
   try {
     if(t.name==='kind') dialog.querySelector('#keys')!.innerHTML=keyFields(t.value as Question['kind'])
     if(t.id==='bankLesson'){bankId=t.value;render(true)}
+    if(t.id==='treeLesson')showNode(0)
     if(t.id==='theme'){commit({...state,theme:t.value as State['theme']});render(true)}
   } catch(error) {problem(error)}
 },{signal})

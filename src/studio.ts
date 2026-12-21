@@ -50,16 +50,55 @@ function scoring(p:Policy) {
     ${toggle('shuffle','Acak urutan soal',p.shuffle)}${toggle('mixOptions','Acak pilihan jawaban',p.mixOptions)}${toggle('review','Tampilkan kunci dan pembahasan setelah kuis',p.review)}
     ${save()}</form>`
 }
+export function treeView(c:Config,moduleIndex:number,index:number){
+  const lesson=c.course.lessons[moduleIndex]
+  const q=lesson.questions[index]
+  if(!q)return empty('Belum ada soal','Tambahkan soal melalui Bank soal untuk melihat cabang keputusan.',btn('questions','Kelola soal','ListChecks','primary',lesson.id))
+  const next=lesson.questions[index+1]
+  const diagnostic=lesson.id==='diagnostik'
+  const apache=diagnostic&&q.id==='d4'&&['d1','d2','d3'].every(id=>lesson.questions.some(item=>item.id===id))
+  const destination=(route:typeof destinations[number])=>{
+    const fixed=diagnostic&&c.setup.routes[route]
+    return (fixed&&c.course.lessons.find(l=>l.id===fixed)?.title)||
+      (route==='advanced'?c.course.lessons[moduleIndex+1]?.title:'')||lesson.title
+  }
+  return `<div class="tree-layout">
+    <div class="tree-list" aria-label="Urutan soal">${lesson.questions.map((item,n)=>
+      `<button type="button" data-act="node" data-id="${n}" aria-pressed="${n===index}"><span>${n+1}</span>${esc(subtopic(item).slice(0,90))}</button>`).join('')}</div>
+    <div class="tree-map" aria-live="polite">
+      <div class="node-prompt"><small>Soal ${index+1} dari ${lesson.questions.length}</small>
+        <h3>${esc(subtopic(q))}</h3><p>${esc(q.prompt)}</p></div>
+      <div class="branches">
+        <section><b>${icon('CircleCheck')} Benar</b>
+          <p class="lines">${esc(feedbackFor(q,1))}</p>
+          ${next?btn('node','Lanjut ke soal '+(index+2),'ArrowRight','soft flip',String(index+1)):
+            `<strong>Tujuan · ${esc(destination('advanced'))}</strong>`}</section>
+        <section><b>${icon('CircleAlert')} Salah atau sebagian</b>
+          <p class="lines">${esc(feedbackFor(q,0))}</p>
+          <strong>${apache?'Praktik':'Penguatan'} · ${esc(destination(apache?'practice':'remedial'))}</strong>
+          ${apache?'<small>Praktik jika d1, d2 dan d3 benar penuh. Jika tidak, gunakan penguatan.</small>':''}
+          <details><summary>Bacaan rekomendasi</summary><p class="lines">${esc(readingFor(q)||lesson.summary)}</p></details>
+        </section>
+      </div>
+    </div>
+  </div>`
+}
 function treePanel(c:Config){
   const {setup:s,course:k}=c
-  return `<form data-form="setup" class="panel pad"><h2>Pohon keputusan</h2>
-    <p>Setiap soal memeriksa satu submateri. Jawaban benar penuh membawa murid ke prasyarat berikutnya. Jika jawaban belum tepat, pemeriksaan berhenti dan murid menerima bacaan untuk submateri itu. Atur urutan dan bacaan di Bank soal.</p>
-    ${k.lessons.map(l=>`<details><summary>${esc(l.title)}</summary><ol>${l.questions.map(q=>`<li class="branch-summary"><strong>${esc(subtopic(q))}</strong>
-      <p class="lines"><b>Benar</b> · ${esc(feedbackFor(q,1))}</p>
-      <p class="lines"><b>Salah atau sebagian benar</b> · ${esc(feedbackFor(q,0))}</p></li>`).join('')}</ol>${l.questions.length?'Semua benar: lanjut ke materi berikutnya.':'Tambahkan soal untuk mengaktifkan evaluasi.'}</details>`).join('')}
-    <h3>Tujuan asesmen awal</h3><p>Prasyarat dasar yang belum terpenuhi mengarah ke penguatan. Jika soal d4 menjadi kesalahan pertama dan d1, d2, d3 benar penuh, murid mendapat praktik. Semua benar mengarah ke tantangan.</p>
-    ${destinations.map(d=>`<label>${titles[d]}<select name="${d}">${opt('',defaults[d],s.routes[d])}${k.lessons.filter(l=>d!=='practice'||l.questions.length).map(l=>opt(l.id,(d==='practice'?'Tugas • ':'Materi • ')+l.title,s.routes[d])).join('')}</select></label>`).join('')}
-    ${save('Simpan tujuan')}</form>`
+  return `<form data-form="setup" class="tree-form">
+    <section class="panel pad">
+      <h2 class="row">${icon('Combine',22)} Pohon keputusan</h2>
+      <p>Pilih soal untuk melihat kedua cabang. Urutan mengikuti bank soal. Pemeriksaan berhenti pada jawaban pertama yang belum benar penuh.</p>
+      <label>Modul<select id="treeLesson">${k.lessons.map((l,i)=>opt(String(i),l.title+' ('+l.questions.length+' soal)','0')).join('')}</select></label>
+      <div id="treeView">${treeView(c,0,0)}</div>
+      <small>Tampilan ini menggunakan seluruh soal dan tujuan tersimpan. Jika hanya sebagian soal diujikan dan semuanya benar, murid tetap di modul ini untuk meninjau bagian yang belum diuji.</small>
+    </section>
+    <section class="panel pad"><h2>Tujuan asesmen awal</h2>
+      <p>Atur modul yang dibuka untuk setiap hasil. Soal dan deskripsi tiap cabang bisa diubah di Bank soal.</p>
+      <div class="routes">${destinations.map(d=>`<label>${titles[d]}<select name="${d}">${opt('',defaults[d],s.routes[d])}${k.lessons.filter(l=>d!=='practice'||l.questions.length).map(l=>opt(l.id,l.title,s.routes[d])).join('')}</select></label>`).join('')}</div>
+      ${save('Simpan tujuan')}
+    </section>
+  </form>`
 }
 function dataPanel(s:State) {
   return `<section class="panel pad"><h2>Tampilan</h2><label>Tema<select id="theme">${opt('light','Terang',s.theme)}${opt('dark','Gelap',s.theme)}${opt('auto','Ikuti sistem',s.theme)}</select></label>

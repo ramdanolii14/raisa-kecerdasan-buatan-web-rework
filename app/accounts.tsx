@@ -1,11 +1,12 @@
 'use client'
+import {UserPlus} from 'lucide-react'
 import {useActionState} from 'react'
 import {manageStudent} from './actions'
 export function StudentForm({id}:{id?:string}){
   const [result,action,pending]=useActionState(manageStudent,{message:'',password:''})
-  return <form action={action} className={id?'':'panel pad'}>
+  return <form action={action} className={id?'':'panel pad add-student'}>
     {id?<input type="hidden" name="id" value={id}/>:<>
-      <h2>Tambah murid</h2>
+      <h2 className="row"><UserPlus size={20}/>Tambah murid</h2>
       <label>Nama lengkap<input required name="name" maxLength={100}/></label>
       <label>Nama pengguna<input required name="username" minLength={3} maxLength={40} autoComplete="off"/></label>
       <small>Gunakan huruf, angka, titik, garis bawah atau tanda hubung. Kata sandi awal memakai pola SIMA- diikuti kode unik.</small>

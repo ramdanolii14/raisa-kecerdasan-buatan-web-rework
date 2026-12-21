@@ -1,11 +1,13 @@
 import DecisionPath from './decision-path'
 import {db} from '../lib/db'
 import {StudentForm} from './accounts'
-import {logout} from './actions'
+import Navbar from './navbar'
+import Roster from './roster'
+import {Users,ClipboardCheck,Clock,ChartNoAxesColumn} from 'lucide-react'
 import Workspace from './workspace'
 import type {State} from '../src/state'
 
-type User={id:string,username:string,revision:number,data:State,room_code:string}
+type User={id:string,username:string,revision:number,data:State}
 export default async function Teacher({user,view}:{user:User,view:string}){
   const settings=view==='settings',results=view==='results'
   const students=(await db.query(`SELECT a.id,a.username,a.full_name,a.temporary,
@@ -18,35 +20,33 @@ export default async function Teacher({user,view}:{user:User,view:string}){
     ORDER BY t.submitted_at DESC`,[user.id])).rows:[]
   const completed=students.filter(s=>s.attempts)
   return <div className="teacher">
-    <header><strong>SIMA / Guru</strong><div className="row"><span>{user.username}</span><form action={logout}><button>Keluar</button></form></div></header>
+    <Navbar role="teacher" name={user.username} active={settings?'Pengaturan':results?'Hasil Belajar':'Murid'}/>
     <main>
-      <div className="between"><div><small>Kode kelas</small><strong className="room">{user.room_code}</strong></div>
-        <div>{completed.length} dari {students.length} murid sudah mengerjakan</div></div>
-      <div className="tabs">
-        <a className={!results&&!settings?'active':''} href="/">Murid</a>
-        <a className={results?'active':''} href="/?view=results">Hasil Belajar</a>
-        <a className={settings?'active':''} href="/?view=settings">Pengaturan</a>
+      {settings?<Workspace user={user}/>:<>
+      <div className="page-intro"><small>{user.data.config.course.topic}</small>
+        <h1>{results?'Hasil Belajar':'Kelola murid'}</h1>
+        <p>{results?'Buka evaluasi untuk melihat nilai dan jalur keputusan setiap murid.':'Kelola akun dan pantau keikutsertaan murid dalam evaluasi.'}</p>
       </div>
-      {settings?<Workspace user={user}/>:results?<><h1>Hasil Belajar</h1>
-        {!completed.length&&<p>Belum ada murid yang mengirim jawaban.</p>}
+      <div className="figures">
+        <div><Users/><span>Total murid</span><b>{students.length}</b></div>
+        <div><ClipboardCheck/><span>Sudah mengerjakan</span><b>{completed.length}</b></div>
+        <div><Clock/><span>Belum mengerjakan</span><b>{students.length-completed.length}</b></div>
+      </div>
+      {results?<div className="reports">
+        {!completed.length&&<div className="panel blank"><ChartNoAxesColumn/><b>Belum ada hasil</b><p>Hasil akan muncul setelah murid mengirim jawaban.</p></div>}
         {completed.map(student=><section key={student.id} className="panel pad">
-          <h2>{student.full_name||student.username}</h2><small>{student.username} · {student.attempts} evaluasi</small>
+          <div className="row"><span className="avatar">{(student.full_name||student.username).slice(0,1).toUpperCase()}</span>
+            <div className="grow"><h2>{student.full_name||student.username}</h2><small>{student.username}</small></div><span className="tag">{student.attempts} evaluasi</span></div>
           {rows.filter(row=>row.student_id===student.id).map(({id,report:r,submitted_at})=>
-            <details key={id}><summary>{r.title} · {r.score}/100 · {r.decision.focus||r.suggestion?.title||r.decision.label.title}</summary>
+            <details key={id}><summary><span className="report-grade">{r.score}/100</span>{r.title}<small>{r.decision.focus||r.suggestion?.title||r.decision.label.title}</small></summary>
               <small>{submitted_at.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})} WITA · {r.correct} dari {r.total} benar penuh</small>
               <h3>Jalur pohon keputusan</h3>
               <DecisionPath decision={r.decision}/>
               <b>{r.decision.label.title}</b><p>{r.suggestion?.reason}</p>
               <p>Modul tujuan: {r.suggestion?.title}</p>
             </details>)}
-        </section>)}</>:<>
-        <h1>Murid</h1><div className="roster"><StudentForm/>
-          <section className="panel pad"><h2>Daftar murid</h2>
-          {!students.length&&<p>Buat akun pertama untuk kelas ini.</p>}
-          {students.map(s=><details key={s.id}><summary>{s.full_name||s.username} · {s.username}</summary>
-            <p>{s.temporary?'Menunggu penggantian kata sandi':'Aktif'} · {s.attempts} evaluasi</p>
-            <details><summary>Atur ulang akses</summary><p>Tindakan ini mengakhiri sesi murid dan mengganti kata sandinya.</p><StudentForm id={s.id}/></details>
-          </details>)}</section></div></>}
+        </section>)}</div>:<div className="roster"><StudentForm/><Roster students={students}/></div>}
+      </>}
     </main>
   </div>
 }

@@ -76,7 +76,7 @@ Buka [SIMA lokal](http://localhost:3000). Pada server produksi, gunakan kredensi
 2. Server membuat kata sandi awal dengan pola `SIMA-<12 karakter acak>`. Akhiran berasal dari sembilan byte acak dalam format base64url. Setiap akun menerima nilai berbeda. Salin sebelum meninggalkan halaman dan berikan hanya kepada murid terkait.
 3. PostgreSQL menyimpan hash scrypt dan salt. Kolom `temporary` menandai kewajiban mengganti kata sandi. Kata sandi baru harus sama pada kedua kolom, sepanjang 10 hingga 128 karakter dan tidak diawali `SIMA-`.
 4. Guru dapat membuka nama murid, memilih **Atur ulang akses**, lalu membuat kata sandi baru. Sesi lama dicabut. Riwayat belajar tetap ada.
-5. Kode kelas mudah dibaca. Kolom `room_code` menggunakan huruf K dan ID akun guru dengan minimal empat digit. ID 7 menghasilkan `K0007`. ID 12345 menghasilkan `K12345`. Kode ini pengenal publik. Pemeriksaan izin selalu memakai sesi dan relasi akun.
+5. Kode kelas lama tidak ditampilkan di dasbor guru. Kolom `room_code` menggunakan huruf K dan ID akun guru dengan minimal empat digit. ID 7 menghasilkan `K0007`. ID 12345 menghasilkan `K12345`. Kode ini pengenal publik. Pemeriksaan izin selalu memakai sesi dan relasi akun.
 6. Akun baru langsung memiliki `teacher_id`. Murid lama tanpa guru masih bisa memasukkan kode sekali. Setelah terhubung, server menolak permintaan ganti kelas melalui formulir itu. Kolom UUID lama, bila ada, tidak dipakai lagi.
 7. Halaman login tidak meminta pilihan peran. `authenticate` memeriksa kredensial, lalu `session` membaca peran yang tersimpan. Guru yang mengakses `/murid` diarahkan kembali ke panel guru. Murid yang mencoba `/?view=settings` atau `/?view=results` tetap diarahkan ke panel murid. Pemeriksaan yang sama diterapkan pada operasi server.
 
@@ -110,7 +110,7 @@ Pohon ini deterministik untuk bank soal, pilihan soal dan kredit yang sama. Caba
 4. Tentukan kunci lalu tulis **Deskripsi jika jawaban benar** dan **Deskripsi jika jawaban salah**. Isi **Bacaan jika jawaban belum tepat** dengan penjelasan atau latihan singkat, maksimal 5.000 karakter. Bidang ini menentukan teks rekomendasi. Bidang opsional **Pembahasan tambahan** menjelaskan jawaban saat ulasan soal diaktifkan. Keduanya dapat berbeda.
 5. Pindahkan prasyarat paling mendasar ke atas menggunakan **Naikkan soal** dan **Turunkan soal**. Urutan di layar guru tetap dipakai meskipun urutan tampil di perangkat murid diacak.
 6. Buka **Penilaian**. Gunakan batas soal 0 bila setiap simpul harus diuji. Pengaturan batas tuntas memengaruhi status nilai. Pengaturan kredit parsial dapat memengaruhi apakah jawaban memperoleh kredit penuh.
-7. Buka **Pohon keputusan**, perluas judul modul, dan cocokkan daftar berurutan dengan prioritas yang direncanakan. Untuk mengubah isi simpul, kembali ke **Bank soal**.
+7. Buka **Pohon keputusan**, pilih modul dan nomor soal, dan cocokkan daftar berurutan dengan prioritas yang direncanakan. Untuk mengubah isi simpul, kembali ke **Bank soal**.
 8. Pilih tujuan **Penguatan**, **Praktik**, dan **Tantangan**, lalu klik **Simpan tujuan**. Tunggu status **Tersimpan**. Jika kelas dibuka pada dua tab, perubahan dengan revisi lama ditolak agar salinan lama tidak menimpa perubahan baru.
 9. Uji dengan akun murid terpisah. Guru tidak dapat mengerjakan soal menggunakan sesi guru. Setelah murid mengirim, buka **Hasil Belajar** dan perluas salah satu evaluasi.
 
@@ -128,7 +128,7 @@ Buka **Pengaturan > Bank soal > Tambah soal** atau **Edit soal**. Pilih jenis so
 | Bacaan jika jawaban belum tepat | Buka bagian Memasang paket dan menyunting berkas. Identifikasi nama program dan jalur berkas pada contoh perintah. |
 | Pembahasan tambahan | Pada perintah nano /etc/apt/sources.list, nano adalah penyunting dan bagian berikutnya adalah berkas yang dibuka. |
 
-Setelah menyimpan, buka **Pengaturan > Pohon keputusan**, lalu perluas modul. Periksa kedua pesan dan urutan prasyarat. Gunakan pesan pendek yang memberi petunjuk spesifik. Jangan menulis kunci dalam deskripsi cabang jika kunci ingin dirahasiakan. Pesan pada jalur tetap terlihat ketika ulasan soal dimatikan.
+Setelah menyimpan, buka **Pengaturan > Pohon keputusan**, lalu pilih modul dan nomor soal. Periksa kedua pesan dan urutan prasyarat. Gunakan pesan pendek yang memberi petunjuk spesifik. Jangan menulis kunci dalam deskripsi cabang jika kunci ingin dirahasiakan. Pesan pada jalur tetap terlihat ketika ulasan soal dimatikan.
 
 **Kontrak data.** `Question.correctFeedback` dan `Question.wrongFeedback` adalah dua string berpasangan. Masing-masing maksimal 1.500 karakter setelah editor membuang spasi di awal dan akhir. `checkQuestion` menolak pasangan yang hanya berisi satu nilai, teks kosong, atau teks terlalu panjang. Soal lama tanpa kedua properti tetap dapat digunakan. Editor mengisi pesan standar yang dapat diganti guru. Kolom `explanation` dapat dikosongkan bila kedua deskripsi tersedia.
 
@@ -241,6 +241,14 @@ Pakai sepuluh soal diagnostik bawaan, bobot sama, penalti nol, tanpa batas jumla
 | Bayu | Tidak ada | 100 | Seluruh simpul benar | Tantangan multi-domain |
 
 Jika Sari salah pada d2 dan d7, nilainya 80. Fokus tetap d2. Setelah Sari menguasai d2 dan mengulang, d7 dapat muncul sebagai fokus berikutnya. Jika batas sesi 3 dan pengacakan mati, tiga jawaban benar menghasilkan nilai 100 untuk sampel. Cabang `incomplete` memilih d4 dan menahan murid di modul itu. Gunakan batas 0 untuk menghindari sampel yang sama terus berulang.
+
+## Navigasi dan reset progres
+
+[Navbar](app/navbar.tsx) menyediakan navigasi atas sesuai peran, dengan ikon Lucide React. Guru dapat mencari nama dan akun di daftar murid. Indikator pengerjaan menghitung murid yang pernah mengirim evaluasi. Di Pengaturan > Pohon keputusan, pilih modul dan nomor untuk membaca pertanyaan, umpan balik, serta tujuan pada kedua cabang. Ilustrasi ini memakai seluruh bank dan tujuan terakhir yang tersimpan.
+
+Panel murid menghitung modul yang pernah dikerjakan dari hasil aktif, terpisah dari status kelulusan. Buka **Riwayat > Reset progres**, lalu ketik `RESET` dan tekan **Konfirmasi reset**. Pilih **Batal** atau tekan Escape jika ingin mempertahankan progres. Server mencocokkan identitas murid, kelas dan teks konfirmasi. Reset membatalkan percobaan terbuka dan mengisi `archived_at` pada seluruh hasil aktif murid di kelas tersebut. Tautan hasil lama tidak lagi membuka laporan di panel murid. Laporan guru tetap utuh. Murid dapat memulai evaluasi baru. Tidak tersedia pemulihan arsip lewat panel murid.
+
+Setelah memperbarui kode, jalankan `npm ci` untuk memasang pustaka ikon dan `npm run db:init` untuk menambahkan kolom arsip sebelum menjalankan aplikasi.
 
 ## Kontrak laporan dan Hasil Belajar
 

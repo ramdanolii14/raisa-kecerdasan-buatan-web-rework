@@ -44,3 +44,16 @@ export async function finish(form:FormData){
     WHERE id=$2 AND student_id=$3 AND owner_id=$4 AND submitted_at IS NULL`,[JSON.stringify(report),id,user.id,owner])
   redirect('/murid?result='+id)
 }
+
+export async function resetProgress(form:FormData){
+  const {user,owner}=await classroom()
+  if(form.get('confirmation')!=='RESET'||form.get('owner')!==owner||form.get('student')!==user.id)
+    redirect('/murid?view=history&error=reset')
+  // Keep submitted reports available to teachers. Cancel only unfinished attempts.
+  await db.query(`WITH cancelled AS (
+    DELETE FROM student_attempts WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NULL
+  )
+  UPDATE student_attempts SET archived_at=now()
+    WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NOT NULL AND archived_at IS NULL`,[user.id,owner])
+  redirect('/murid?view=history&reset=done')
+}
