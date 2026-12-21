@@ -1,4 +1,4 @@
-import {destinations,subtopic} from './topic-tree.ts'
+import {destinations,subtopic,readingFor} from './topic-tree.ts'
 import { btn, esc, icon, tool, typeNames, empty } from './views.ts'
 import type { State, Config } from './state.ts'
 import type { Lesson } from './course.ts'
@@ -35,7 +35,7 @@ function editor(c:Config) {
 function bank(c:Config,l:Lesson) {
   return `<section class="panel pad"><div class="between"><h2>Bank soal</h2>${btn('question','Tambah soal','Plus','primary')}</div>
     ${selectLesson(c.course.lessons,l.id)}
-    ${l.questions.map((q,n)=>`<div class="editrow"><span class="grow"><strong>${n+1}. ${esc(q.prompt)}</strong><small>${typeNames[q.kind]} · Bobot ${q.weight}</small></span>
+    ${l.questions.map((q,n)=>`<div class="editrow"><span class="grow"><strong>${n+1}. ${esc(q.prompt)}</strong><small>${esc(subtopic(q))} · ${typeNames[q.kind]} · Bobot ${q.weight}</small></span>
     <div class="row">${n?tool('qUp','Naikkan soal','ArrowUp',q.id):''}${n<l.questions.length-1?tool('qDown','Turunkan soal','ArrowDown',q.id):''}
     ${tool('question','Edit soal','Pencil',q.id)}${tool('copyQ','Salin soal','Copy',q.id)}${tool('removeQ','Hapus soal','Trash2',q.id)}</div></div>`).join('')||'<p>Modul ini belum memiliki soal.</p>'}</section>`
 }
@@ -86,7 +86,7 @@ export function questionForm(q?:Question) {
   <div class="columns"><label>Jenis jawaban<select name="kind">${Object.entries(typeNames).map(([k,v])=>opt(k,v,q?.kind??'single')).join('')}</select></label>
   ${number('weight','Bobot soal',q?.weight??1,0.01,1000)}</div>${area('prompt','Pertanyaan',q?.prompt,2,2000)}
   ${field('topic','Judul submateri',q?.topic??(q?subtopic(q).slice(0,140):''),140,false)}
-  ${area('reading','Bacaan jika jawaban belum tepat',q?.reading,4,5000,false)}
+  ${area('reading','Bacaan jika jawaban belum tepat',q?readingFor(q):'',4,5000,false)}
   <small>Jika kosong, judul mengikuti soal dan bacaan memakai ringkasan modul.</small>
   <div id="keys">${keyFields(q?.kind??'single',q)}</div>
   ${area('explanation','Pembahasan',q?.explanation,2,3000)}${actions('Simpan soal')}</form>`

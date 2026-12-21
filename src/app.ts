@@ -1,6 +1,6 @@
 import { ensure, freeze, validAnswer } from './quiz.ts'
 import type { Question } from './quiz.ts'
-import { checkConfig, start, submit, initial, validateState } from './state.ts'
+import { rulesOnly, checkConfig, start, submit, initial, validateState } from './state.ts'
 import type { State, Config } from './state.ts'
 import { btn, current, empty, esc, home, list, progress, quizPage, reading, results, shell } from './views.ts'
 import { settings, readForm, lessonForm, questionForm, keyFields, optionField } from './studio.ts'
@@ -90,6 +90,7 @@ async function importData(action:string) {
   const raw=await readJson(await pickFile())
   if(!raw)return
   const data=JSON.parse(raw)
+  data.config=rulesOnly(data.config)
   if(action==='importCourse') {
     ensure(data.kind==='raisa-course-1','Gunakan berkas hasil ekspor kelas.')
     checkConfig(data.config)

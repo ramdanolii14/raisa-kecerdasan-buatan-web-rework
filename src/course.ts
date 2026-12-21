@@ -75,3 +75,11 @@ export const course:Course = freeze({
     }
   ]
 })
+
+// Upgrade only unchanged defaults from classes saved before the student panel.
+export function currentCourse(saved:Course):Course {
+  const oldDescription='Jawab asesmen awal tentang prasyarat Web Server. Hasil model memilih paket belajar yang dikerjakan berikutnya: penguatan konsep, praktik Apache, atau tantangan multi-domain.'
+  const oldBody='Jawab empat pertanyaan awal ini tanpa membuka materi. Asesmen ini mengikuti pertanyaan prasyarat pada perangkat ajar dan dipakai untuk memilih langkah belajar berikutnya.\n\nSetelah jawaban dikirim, aplikasi menghitung ringkasan jawaban dan menjalankan mode rekomendasi yang dipilih pengajar. Mode aturan tidak menggunakan AI; mode demo memakai data sintetis; prediksi Tugas 4 hanya berjalan setelah model aslinya diimpor.'
+  return {...saved,description:saved.description===oldDescription?course.description:saved.description,
+    lessons:saved.lessons.map(l=>l.id==='diagnostik'&&l.body===oldBody?{...l,body:course.lessons[0].body}:l)}
+}

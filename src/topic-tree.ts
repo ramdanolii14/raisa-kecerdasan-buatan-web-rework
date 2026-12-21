@@ -41,6 +41,10 @@ export function subtopic(q:Question){
   return q.topic || (Object.hasOwn(topics,q.id)?topics[q.id]:q.prompt)
 }
 
+export function readingFor(q:Question){
+  return q.reading||(!q.topic&&Object.hasOwn(study,q.id)?study[q.id]:'')
+}
+
 // Yes continues to the next prerequisite. No stops at its teaching material.
 export function topicDecision(lesson:Lesson,result:ReturnType<typeof grade>):Decision {
   const credit=new Map(result.rows.map(r=>[r.q.id,r.credit]))
@@ -63,5 +67,5 @@ export function topicDecision(lesson:Lesson,result:ReturnType<typeof grade>):Dec
   return {name:'Pohon keputusan topik',demo:false,error:'',details:steps.join('\n'),
     label:{value:route,title,target:route},
     incomplete:!complete&&!missed,focus:missed?subtopic(missed):next?subtopic(next):undefined,
-    reading:missed?(missed.reading||(!missed.topic&&Object.hasOwn(study,missed.id)?study[missed.id]:lesson.summary)):next?'Sebagian soal belum diujikan. Pelajari bagian ini sebelum melanjutkan.':undefined}
+    reading:missed?(readingFor(missed)||lesson.summary):next?'Sebagian soal belum diujikan. Pelajari bagian ini sebelum melanjutkan.':undefined}
 }

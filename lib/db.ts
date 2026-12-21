@@ -1,3 +1,4 @@
+import {rulesOnly} from '../src/state'
 import {Pool} from 'pg'
 import {cookies} from 'next/headers'
 import {createHash} from 'node:crypto'
@@ -12,5 +13,7 @@ export async function session(){
     SELECT a.id,a.username,a.role,a.teacher_id,a.class_code,w.revision,w.data FROM sessions s
     JOIN accounts a ON a.id=s.account_id JOIN workspaces w ON w.account_id=a.id
     WHERE s.token_hash=$1 AND s.expires_at>now()`,[digest(token)])
-  return result.rows[0]??null
+  const user=result.rows[0]
+  if(user)user.data.config=rulesOnly(user.data.config)
+  return user??null
 }

@@ -1,9 +1,12 @@
 import { topicDecision, destinations, type Setup, type Decision } from './topic-tree.ts'
-import { course } from './course.ts'
+import { course,currentCourse } from './course.ts'
 import type { Course, Lesson } from './course.ts'
 import { ensure, between, unique, validId, validText, freeze, prepare, grade, checkQuestion, checkPolicy, initialPolicy, validAnswer } from './quiz.ts'
 import type { Policy, Responses, Question } from './quiz.ts'
 export type Config = Readonly<{course:Course,policy:Policy,setup:Setup}>
+export function rulesOnly(c:Config):Config{
+  return {...c,course:currentCourse(c.course),setup:{mode:'rules',custom:null,routes:c.setup.routes}}
+}
 export type Draft = Readonly<{
   moduleId:string, questions:readonly Question[], responses:Responses, index:number
 }>

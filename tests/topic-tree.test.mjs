@@ -31,3 +31,13 @@ test('Tujuan pengajar dan aturan cadangan tetap berlaku',()=>{
   assert.equal(attempt(7,initial,'d4').history[0].decision.incomplete,true)
   assert.equal(attempt(15,{...initial,config:{...config,setup:{...setup,mode:'demo'}}}).history[0].decision.demo,false)
 })
+
+test('Konfigurasi lama memakai aturan dan mempertahankan materi buatan guru',async()=>{
+  const {rulesOnly}=await import('../src/state.ts')
+  const {config}=initial
+  const course={...config.course,description:'Deskripsi khusus',lessons:[{...config.course.lessons[0],body:'Isi khusus'}]}
+  const updated=rulesOnly({...config,course,setup:{...config.setup,mode:'model',custom:{}}})
+  assert.equal(updated.setup.mode,'rules')
+  assert.equal(updated.setup.custom,null)
+  assert.deepEqual(updated.course,course)
+})
