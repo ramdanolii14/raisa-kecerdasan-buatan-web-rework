@@ -14,12 +14,12 @@ function attempt(mask,state=initial,omit='') {
 }
 
 test('Seluruh pola jawaban dan jalur hasil asesmen',()=>{
-  for(let mask=0;mask<16;mask++){
+  for(let mask=0;mask<1024;mask++){
     const state=attempt(mask)
     const {decision,suggestion}=state.history[0]
-    assert.equal(suggestion.moduleId,mask===15?'multi-domain':mask===7?'praktik-apache':'konsep-web')
-    const firstMiss=[1,2,4,8].findIndex(bit=>!(mask&bit))
-    assert.equal(decision.details.split('\n').length,firstMiss<0?4:firstMiss+1)
+    assert.equal(suggestion.moduleId,mask===1023?'multi-domain':(mask&15)===7?'praktik-apache':'konsep-web')
+    const firstMiss=[1,2,4,8,16,32,64,128,256,512].findIndex(bit=>!(mask&bit))
+    assert.equal(decision.details.split('\n').length,firstMiss<0?10:firstMiss+1)
     assert.match(results(state,0),/Pohon keputusan topik/)
   }
 })
@@ -27,9 +27,9 @@ test('Seluruh pola jawaban dan jalur hasil asesmen',()=>{
 test('Tujuan pengajar dan aturan cadangan tetap berlaku',()=>{
   const {config}=initial
   const setup={...config.setup,routes:{...config.setup.routes,advanced:'praktik-apache'}}
-  assert.equal(attempt(15,{...initial,config:{...config,setup}}).history[0].suggestion.moduleId,'praktik-apache')
-  assert.equal(attempt(7,initial,'d4').history[0].decision.incomplete,true)
-  assert.equal(attempt(15,{...initial,config:{...config,setup:{...setup,mode:'demo'}}}).history[0].decision.demo,false)
+  assert.equal(attempt(1023,{...initial,config:{...config,setup}}).history[0].suggestion.moduleId,'praktik-apache')
+  assert.equal(attempt(1023,initial,'d4').history[0].decision.incomplete,true)
+  assert.equal(attempt(1023,{...initial,config:{...config,setup:{...setup,mode:'demo'}}}).history[0].decision.demo,false)
 })
 
 test('Konfigurasi lama memakai aturan dan mempertahankan materi buatan guru',async()=>{
@@ -40,4 +40,14 @@ test('Konfigurasi lama memakai aturan dan mempertahankan materi buatan guru',asy
   assert.equal(updated.setup.mode,'rules')
   assert.equal(updated.setup.custom,null)
   assert.deepEqual(updated.course,course)
+})
+
+test('Bank standar berisi 40 soal dan migrasi hanya berjalan satu kali',async()=>{
+  const {course,currentCourse}=await import('../src/course.ts')
+  assert.deepEqual(course.lessons.map(l=>l.questions.length),[10,10,10,10])
+  const legacy={...course,bankVersion:undefined,lessons:course.lessons.map((l,i)=>({...l,questions:l.questions.slice(0,[4,3,4,6][i])}))}
+  const upgraded=currentCourse(legacy)
+  assert.deepEqual(upgraded.lessons.map(l=>l.questions.length),[10,10,10,10])
+  const edited={...upgraded,lessons:upgraded.lessons.map(l=>({...l,questions:l.questions.slice(0,9)}))}
+  assert.deepEqual(currentCourse(edited),edited)
 })

@@ -24,10 +24,10 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
     <button className="primary">Kerjakan soal</button></form>
   return <div className="student">
     <header><a href="/murid">Raisa / Murid</a><div className="row">
-      {user.role==='teacher'&&<a href="/">Panel guru</a>}
+
       <form action={logout}><button>Keluar</button></form></div></header>
     <main>
-      <small>{user.username} · {teacher?'Kelas '+teacher:'Kelas bawaan'}</small>
+      <small>{user.full_name||user.username} · {teacher?'Kelas '+teacher:'Kelas bawaan'}</small>
       {query.error&&<p role="alert">{query.error==='code'?'Kode kelas tidak ditemukan.':query.error==='answer'?'Lengkapi semua jawaban dengan format yang sesuai.':'Kelas atau soal berubah. Buka kembali materi.'}</p>}
       {report?<><h1>Hasil evaluasi</h1>
         <section className="panel pad"><h2>{report.title}</h2>
@@ -57,8 +57,8 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
           {lesson.example&&<pre>{lesson.example}</pre>}<h2>Ringkasan</h2><p>{lesson.summary}</p><small>{lesson.source}</small>
         </article>{start(lesson)}</>:<>
         <h1>{topic}</h1>
-        {user.role==='student'&&<form action={join} className="panel pad">
-          <label>Kode kelas dari guru<input name="code" placeholder="Tempel kode kelas" required maxLength={36}/></label>
+        {!user.teacher_id&&<form action={join} className="panel pad">
+          <label>Kode kelas dari guru<input name="code" placeholder="Contoh K0001" required maxLength={36}/></label>
           <button>Gabung kelas</button></form>}
         <h2>Materi dan evaluasi</h2>
         {lessons.map((l,i)=><section key={l.id} className="panel pad">

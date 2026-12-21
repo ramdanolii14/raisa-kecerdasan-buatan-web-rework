@@ -55,7 +55,7 @@ function treePanel(c:Config){
   return `<form data-form="setup" class="panel pad"><h2>Pohon keputusan</h2>
     <p>Setiap soal memeriksa satu submateri. Jawaban benar penuh membawa murid ke prasyarat berikutnya. Jika jawaban belum tepat, pemeriksaan berhenti dan murid menerima bacaan untuk submateri itu. Atur urutan dan bacaan di Bank soal.</p>
     ${k.lessons.map(l=>`<details><summary>${esc(l.title)}</summary><ol>${l.questions.map(q=>`<li>${esc(subtopic(q))}</li>`).join('')}</ol>${l.questions.length?'Semua benar: lanjut ke materi berikutnya.':'Tambahkan soal untuk mengaktifkan evaluasi.'}</details>`).join('')}
-    <h3>Tujuan asesmen awal</h3><p>Prasyarat dasar yang belum terpenuhi mengarah ke penguatan. Jika hanya pengenalan Apache yang perlu ditinjau, murid mendapat praktik. Semua benar mengarah ke tantangan.</p>
+    <h3>Tujuan asesmen awal</h3><p>Prasyarat dasar yang belum terpenuhi mengarah ke penguatan. Jika soal d4 menjadi kesalahan pertama dan d1, d2, d3 benar penuh, murid mendapat praktik. Semua benar mengarah ke tantangan.</p>
     ${destinations.map(d=>`<label>${titles[d]}<select name="${d}">${opt('',defaults[d],s.routes[d])}${k.lessons.filter(l=>d!=='practice'||l.questions.length).map(l=>opt(l.id,(d==='practice'?'Tugas • ':'Materi • ')+l.title,s.routes[d])).join('')}</select></label>`).join('')}
     ${save('Simpan tujuan')}</form>`
 }
@@ -65,13 +65,11 @@ function dataPanel(s:State) {
   <div class="actions">${btn('backup','Ekspor cadangan','Download','primary')}${btn('restore','Pulihkan data','Upload')}</div>
   <h3>Bagikan kelas</h3><p>Paket kelas berisi materi, soal, kunci jawaban, aturan nilai, dan pohon keputusan. Riwayat siswa tidak ikut disalin.</p>
   <div class="actions">${btn('exportCourse','Ekspor kelas','Download')}${btn('importCourse','Impor kelas','Upload')}</div>
-  <h3>Progres belajar</h3><p>Hapus riwayat dan sesi evaluasi. Materi serta pengaturan tetap tersimpan.</p>
-  ${btn('reset','Reset progres','Trash2','danger')}</section>`
+</section>`
 }
 export function settings(s:State,tab:number,l:Lesson) {
   return `<h1>Pengaturan</h1><div class="tabs">${tabs.map((t,n)=>btn('tab',t,'',tab===n?'primary':'bare',String(n))).join('')}</div>
-    ${s.draft && tab!==4?empty('Ada evaluasi yang belum selesai','Selesaikan atau batalkan sesi sebelum mengubah isi kelas.',btn('resume','Lanjutkan','Play','primary')+btn('discard','Batalkan sesi','X','bare')) :
-    [()=>editor(s.config),()=>bank(s.config,l),()=>scoring(s.config.policy),()=>treePanel(s.config),()=>dataPanel(s)][tab]()}`
+    ${[()=>editor(s.config),()=>bank(s.config,l),()=>scoring(s.config.policy),()=>treePanel(s.config),()=>dataPanel(s)][tab]()}`
 }
 
 export function lessonForm(l?:Lesson) {

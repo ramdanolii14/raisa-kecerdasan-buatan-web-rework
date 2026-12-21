@@ -1,3 +1,4 @@
+import {additions} from './extra-questions.ts'
 import type { Question } from './quiz.ts'
 import { freeze } from './quiz.ts'
 
@@ -6,7 +7,7 @@ export type Lesson = Readonly<{
   summary:string, source:string, questions:readonly Question[]
 }>
 export type Course = Readonly<{
-  topic:string, level:string, school:string, curriculum:string, description:string, lessons:readonly Lesson[]
+  bankVersion?:number, topic:string, level:string, school:string, curriculum:string, description:string, lessons:readonly Lesson[]
 }>
 
 function question(id:string, kind:Question['kind'], prompt:string, options:string[], keys:string[], explanation:string):Question {
@@ -16,7 +17,7 @@ function question(id:string, kind:Question['kind'], prompt:string, options:strin
 const source1='Danu Winardi dan Dayu Destamy Ariefin · Modul Ajar Platform Komputasi Awan, Fase F, Kelas XI/Semester III, “Membangun Web Server” (24 JP); Topik 1; Asesmen 1.'
 const source2='Danu Winardi dan Dayu Destamy Ariefin · Modul Ajar Platform Komputasi Awan, Fase F, Kelas XI/Semester III, “Membangun Web Server” (24 JP); Topik 2; Asesmen 2.'
 
-export const course:Course = freeze({
+const original:Course = {
   topic:'Web Server', level:'Fase F · Kelas XI · Semester III', school:'', curriculum:'Platform Komputasi Awan · Tujuan C.3',
   description:'Jawab asesmen awal tentang prasyarat Web Server. Pohon keputusan memilih paket belajar yang dikerjakan berikutnya: penguatan konsep, praktik Apache, atau tantangan multi-domain.',
   lessons:[
@@ -74,12 +75,22 @@ export const course:Course = freeze({
       ]
     }
   ]
-})
+}
+function expand(c:Course):Course {
+  if(c.bankVersion===2)return c
+  return {...c,bankVersion:2,lessons:c.lessons.map(l=>{
+    const extra=Object.hasOwn(additions,l.id)?additions[l.id]:[]
+    const available=extra.filter(q=>!l.questions.some(old=>old.id===q.id||old.prompt===q.prompt))
+    const body=l.body===original.lessons[0].body?l.body.replace('empat pertanyaan','sepuluh pertanyaan'):l.body
+    return {...l,body,questions:[...l.questions,...available.slice(0,200-l.questions.length)]}
+  })}
+}
+export const course=freeze(expand(original))
 
 // Upgrade only unchanged defaults from classes saved before the student panel.
 export function currentCourse(saved:Course):Course {
   const oldDescription='Jawab asesmen awal tentang prasyarat Web Server. Hasil model memilih paket belajar yang dikerjakan berikutnya: penguatan konsep, praktik Apache, atau tantangan multi-domain.'
   const oldBody='Jawab empat pertanyaan awal ini tanpa membuka materi. Asesmen ini mengikuti pertanyaan prasyarat pada perangkat ajar dan dipakai untuk memilih langkah belajar berikutnya.\n\nSetelah jawaban dikirim, aplikasi menghitung ringkasan jawaban dan menjalankan mode rekomendasi yang dipilih pengajar. Mode aturan tidak menggunakan AI; mode demo memakai data sintetis; prediksi Tugas 4 hanya berjalan setelah model aslinya diimpor.'
-  return {...saved,description:saved.description===oldDescription?course.description:saved.description,
-    lessons:saved.lessons.map(l=>l.id==='diagnostik'&&l.body===oldBody?{...l,body:course.lessons[0].body}:l)}
+  return expand({...saved,description:saved.description===oldDescription?course.description:saved.description,
+    lessons:saved.lessons.map(l=>l.id==='diagnostik'&&l.body===oldBody?{...l,body:course.lessons[0].body}:l)})
 }

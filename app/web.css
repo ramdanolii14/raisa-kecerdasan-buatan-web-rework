@@ -38,3 +38,15 @@
 .student [role=alert]{color:var(--warn)}
 .student pre{white-space:pre-wrap}
 @media(max-width:560px){.status span{display:none}.student header{font-size:13px}}
+.teacher main{max-width:1060px;padding-bottom:60px}
+.teacher header{padding-inline:max(16px,calc(50% - 496px))}
+.teacher header span{max-width:36vw;overflow:hidden;text-overflow:ellipsis}
+.teacher .tabs a{padding:10px 14px;border-radius:9px;color:inherit;text-decoration:none;font-weight:600}
+.teacher .tabs a.active{background:var(--solid);color:var(--on)}
+.room{font-size:24px;letter-spacing:.04em}
+.roster{display:grid;grid-template-columns:minmax(280px,2fr) 3fr;align-items:start;gap:20px}
+.roster code{font-size:17px}
+.teacher #account{position:static;max-width:none;text-align:right}
+.teacher #account span{display:none}
+.teacher #app>*+*{margin-top:18px}
+@media(max-width:700px){.roster{grid-template-columns:1fr}.teacher .tabs a{padding:10px 7px;font-size:13px}}

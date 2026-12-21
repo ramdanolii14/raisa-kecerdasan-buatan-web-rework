@@ -2,9 +2,9 @@
 import {useEffect} from 'react'
 import {mount} from '../src/app'
 import type {State} from '../src/state'
-import {save,logout} from './actions'
+import {save} from './actions'
 
-type User={class_code:string,id:string,username:string,revision:number,data:State}
+type User={id:string,username:string,revision:number,data:State}
 export default function Workspace({user}:{user:User}){
   useEffect(()=>{
     const controller=new AbortController()
@@ -39,14 +39,9 @@ export default function Workspace({user}:{user:User}){
     window.addEventListener('beforeunload',event=>{
       if(busy||failed){event.preventDefault();event.returnValue=true}
     },{signal})
-    const cleanup=mount(user.data,persist,async()=>{
-      if(busy)throw Error('Tunggu sampai penyimpanan selesai.')
-      if(failed&&!confirm('Perubahan belum tersimpan. Tetap keluar?'))return
-      await logout()
-    },signal)
+    const cleanup=mount(user.data,persist,signal)
     return ()=>{controller.abort();cleanup()}
   },[user])
   return <><div id="account"><span>{user.username}</span><small role="status" id="sync">Tersimpan</small></div>
-    <div className="teacherbar"><a href="/murid">Pratinjau panel murid</a><details><summary>Kode kelas</summary><p>Bagikan kode ini kepada murid setelah perubahan tersimpan.</p><code>{user.class_code}</code></details></div>
     <div id="app"/><dialog aria-label="Raisa"/><div id="toast" role="status"/></>
 }

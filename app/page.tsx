@@ -1,8 +1,8 @@
 import {readFile} from 'node:fs/promises'
 import {session} from '../lib/db'
-import {authenticate} from './actions'
+import {authenticate,logout,replacePassword} from './actions'
 import {redirect} from 'next/navigation'
-import Workspace from './workspace'
+import Teacher from './teacher'
 
 const errors:Record<string,string>={
   format:'Gunakan nama pengguna yang sesuai dan kata sandi minimal 10 karakter.',
@@ -10,37 +10,42 @@ const errors:Record<string,string>={
   login:'Nama pengguna atau kata sandi keliru.',
   taken:'Nama pengguna sudah dipakai. Pilih nama lain.'
 }
-export default async function Page({searchParams}:{searchParams:Promise<{register?:string,error?:string}>}){
+export default async function Page({searchParams}:{searchParams:Promise<{view?:string,error?:string}>}){
   const user=await session()
+  const query=await searchParams
+  if(user?.temporary)return <main className="auth">
+    <h1>Ganti kata sandi awal</h1>
+    <form action={replacePassword}>
+      <label>Kata sandi baru<input name="new" autoComplete="new-password" type="password" minLength={10} maxLength={128} required/></label>
+      <label>Ulangi kata sandi<input name="repeat" autoComplete="new-password" type="password" minLength={10} maxLength={128} required/></label>
+      <small>Minimal 10 karakter. Jangan gunakan awalan Raisa-.</small>
+      {query.error&&<p role="alert">Periksa panjang, awalan, dan kecocokan kedua kata sandi.</p>}
+      <button className="primary">Simpan kata sandi</button>
+    </form>
+    <form action={logout}><button>Keluar</button></form>
+  </main>
   if(user){
     if(user.role==='student') redirect('/murid')
     const icons=await readFile(process.cwd()+'/assets/icons.svg','utf8')
-    return <><div dangerouslySetInnerHTML={{__html:icons}}/><Workspace key={user.id} user={user}/></>
+    return <><div dangerouslySetInnerHTML={{__html:icons}}/><Teacher view={query.view??''} user={user}/></>
   }
-  const query=await searchParams
-  const register=query.register==='1'
   return <div className="entry">
     <section className="cover">
       <strong>Raisa</strong>
       <div><small>PLATFORM KOMPUTASI AWAN / KELAS XI</small>
       <h1>Membangun<br/>Web Server</h1>
-      <p>Mulai dari empat pertanyaan singkat. Temukan konsep yang perlu ditinjau sebelum praktik Apache dan konfigurasi beberapa domain.</p></div>
+      <p>Mulai dari sepuluh pertanyaan awal. Temukan konsep yang perlu ditinjau sebelum praktik Apache dan konfigurasi beberapa domain.</p></div>
       <div className="diagram" aria-hidden="true"/>
     </section>
     <section className="auth">
-      <h2>{register?'Buat akun':'Masuk ke Raisa'}</h2>
-      <p>{register?'Simpan hasil belajar dan pengaturan kelas di akun pribadi.':'Lanjutkan materi dan evaluasi dari perangkat mana pun.'}</p>
+      <h2>Masuk ke Raisa</h2>
+      <p>Gunakan akun sekolah. Murid memperoleh nama pengguna dan kata sandi awal dari guru.</p>
       <form action={authenticate}>
-        <input type="hidden" name="mode" value={register?'register':'login'}/>
-        {register&&<label>Jenis akun<select name="role"><option value="student">Murid</option><option value="teacher">Guru</option></select></label>}
-        <label>Nama pengguna<input name="username" required autoComplete="username" pattern="[a-zA-Z0-9._\\-]{3,40}" maxLength={40}/></label>
-        {register&&<small>3 sampai 40 karakter. Gunakan huruf, angka, titik, garis bawah atau tanda hubung.</small>}
-        <label>Kata sandi<input name="password" required type="password" minLength={10} maxLength={128} autoComplete={register?'new-password':'current-password'}/></label>
-        {register&&<small>Minimal 10 karakter.</small>}
+        <label>Nama pengguna<input name="username" required autoComplete="username" maxLength={40}/></label>
+        <label>Kata sandi<input name="password" required type="password" minLength={10} maxLength={128} autoComplete="current-password"/></label>
         {query.error&&<p role="alert">{errors[query.error]}</p>}
-        <button className="primary">{register?'Daftar':'Masuk'}</button>
+        <button className="primary">Masuk</button>
       </form>
-      <a href={register?'/':'/?register=1'}>{register?'Sudah punya akun? Masuk':'Buat akun baru'}</a>
     </section>
   </div>
 }

@@ -10,7 +10,7 @@ export async function session(){
   const token=(await cookies()).get('raisa')?.value
   if(!token) return null
   const result=await db.query(`
-    SELECT a.id,a.username,a.role,a.teacher_id,a.class_code,w.revision,w.data FROM sessions s
+    SELECT a.id,a.username,a.role,a.teacher_id,a.room_code,a.full_name,a.temporary,w.revision,w.data FROM sessions s
     JOIN accounts a ON a.id=s.account_id JOIN workspaces w ON w.account_id=a.id
     WHERE s.token_hash=$1 AND s.expires_at>now()`,[digest(token)])
   const user=result.rows[0]

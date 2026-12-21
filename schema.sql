@@ -23,8 +23,10 @@ CREATE TABLE IF NOT EXISTS login_limits (
   until_at timestamptz NOT NULL
 );
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'teacher' CHECK (role IN ('teacher','student'));
-ALTER TABLE accounts ADD COLUMN IF NOT EXISTS class_code uuid NOT NULL DEFAULT gen_random_uuid();
-CREATE UNIQUE INDEX IF NOT EXISTS accounts_code ON accounts(class_code);
+-- Existing installations keep their legacy UUID column for rollback.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS room_code text GENERATED ALWAYS AS
+  ('K' || lpad(id::text,greatest(4,length(id::text)),'0')) STORED;
+CREATE UNIQUE INDEX IF NOT EXISTS room_code_index ON accounts(room_code);
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS teacher_id bigint REFERENCES accounts(id) ON DELETE SET NULL;
 CREATE TABLE IF NOT EXISTS student_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -38,4 +40,8 @@ CREATE TABLE IF NOT EXISTS student_attempts (
 );
 CREATE INDEX IF NOT EXISTS attempts_by_student ON student_attempts(student_id,owner_id,submitted_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_quiz ON student_attempts(student_id,owner_id,module_id) WHERE submitted_at IS NULL;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS full_name varchar(100);
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS temporary boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS students_by_teacher ON accounts(teacher_id);
+CREATE INDEX IF NOT EXISTS reports_by_teacher ON student_attempts(owner_id,submitted_at DESC) WHERE submitted_at IS NOT NULL;
 COMMIT;

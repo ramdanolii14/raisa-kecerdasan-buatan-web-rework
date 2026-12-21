@@ -1,18 +1,18 @@
-import { ensure, freeze, validAnswer } from './quiz.ts'
+import { ensure, freeze } from './quiz.ts'
 import type { Question } from './quiz.ts'
-import { rulesOnly, checkConfig, start, submit, initial, validateState } from './state.ts'
+import { rulesOnly, checkConfig, initial, validateState } from './state.ts'
 import type { State, Config } from './state.ts'
-import { btn, current, empty, esc, home, list, progress, quizPage, reading, results, shell } from './views.ts'
+import { btn, current, esc } from './views.ts'
 import { settings, readForm, lessonForm, questionForm, keyFields, optionField } from './studio.ts'
 import { download, migrate, pickFile, readJson } from './storage.ts'
 
-export function mount(saved:State,persist:(s:State)=>void,logout:()=>Promise<void>,signal:AbortSignal){
+export function mount(saved:State,persist:(s:State)=>void,signal:AbortSignal){
 const root=document.querySelector<HTMLElement>('#app')!
 const dialog=document.querySelector<HTMLDialogElement>('dialog')!
 const toast=document.querySelector<HTMLElement>('#toast')!
 const system=matchMedia('(prefers-color-scheme: dark)')
 let state:State=initial
-let page=0, tab=0, attempt=0, reader=false, bankId=''
+let tab=0, bankId=''
 let pending:(()=>void)|undefined
 let timeout=0
 const bank=()=>state.config.course.lessons.find(l=>l.id===bankId)??current(state)
@@ -43,13 +43,9 @@ function render(keep=false) {
   const y=window.scrollY
   const dark=state.theme==='dark'||(state.theme==='auto'&&system.matches)
   document.documentElement.dataset.theme=dark?'dark':'light'
-  const views=[()=>home(state),()=>reader?reading(state):'<h1>Materi pembelajaran</h1><p>'+esc(state.config.course.topic)+'</p>'+list(state),
-    ()=>quizPage(state),()=>results(state,attempt),()=>progress(state),()=>settings(state,tab,bank())]
-  root.innerHTML=shell(state,page,views[page]())
-  if(!keep) root.querySelector('main')?.focus({preventScroll:true})
+  root.innerHTML=settings(state,tab,bank())
   window.scrollTo(0,keep?y:0)
 }
-function go(n:number,read=false) {page=n;reader=read;render()}
 function commit(s:State) {
   persist(s)
   state=freeze(s)
@@ -68,24 +64,6 @@ function swap<T extends {id:string}>(items:readonly T[],id:string,delta:number) 
   ensure(i>=0 && j>=0 && j<items.length,'Urutan tidak tersedia.')
   return items.map((item,n)=>n===i?items[j]:n===j?items[i]:item)
 }
-function openQuiz(id:string) {
-  const l=state.config.course.lessons.find(m=>m.id===id)
-  ensure(l,'Modul tidak ditemukan.')
-  ensure(l.questions.length,'Belum ada soal. Tambahkan melalui Pengaturan.')
-  const begin=()=>{commit(start(state,l));go(2)}
-  if(!state.draft) begin()
-  else if(state.draft.moduleId===id) go(2)
-  else confirmAction('Ganti sesi evaluasi?','Jawaban yang belum dikirim pada modul sebelumnya akan dihapus.','Ganti sesi',begin)
-}
-
-function record(input:HTMLInputElement) {
-  const d=state.draft
-  if(!d) return
-  const q=d.questions[d.index]
-  const values=q.options.length ? Array.from(root.querySelectorAll<HTMLInputElement>('input[name=answer]:checked')).map(el=>q.options[+el.value]):[input.value]
-  commit({...state,draft:{...d,responses:{...d.responses,[q.id]:values}}})
-}
-
 async function importData(action:string) {
   const raw=await readJson(await pickFile())
   if(!raw)return
@@ -97,7 +75,7 @@ async function importData(action:string) {
   }
   const next=action==='restore'?migrate(data):{...initial,config:data.config,current:data.config.course.lessons[0].id,theme:state.theme}
   confirmAction('Ganti data akun?', 'Materi, pengaturan, dan progres saat ini akan diganti. Ekspor cadangan dahulu bila diperlukan.','Ganti data',()=>{
-    commit(next);bankId='';attempt=0;tab=0;go(0);note('Data berhasil diimpor.')
+    commit({...next,draft:null});bankId='';tab=0;render();note('Data berhasil diimpor.')
   })
 }
 async function handle(action:string,id:string,button:HTMLElement) {
@@ -105,48 +83,9 @@ async function handle(action:string,id:string,button:HTMLElement) {
   const editQuestions=(qs:readonly Question[])=>update({...c,course:{...k,lessons:lessons.map(m=>m.id===l.id?{...m,questions:qs}:m)}})
   const editLessons=(items:typeof lessons)=>update({...c,course:{...k,lessons:items}})
   switch(action) {
-    case 'logout':await logout();break
-    case 'nav':attempt=0;tab=0;go(+id);break
-    case 'theme':{
-      const theme=document.documentElement.dataset.theme==='dark'?'light':'dark'
-      commit({...state,theme})
-      document.documentElement.dataset.theme=theme
-      button.querySelector('use')?.setAttribute('href',theme==='dark'?'#iSun':'#iMoon')
-      const picker=document.querySelector<HTMLSelectElement>('#theme')
-      if(picker) picker.value=theme
-      break
-    }
-    case 'read':commit({...state,current:id});go(1,true);break
-    case 'mark':
-      if(!state.read.includes(id)) commit({...state,read:[...state.read,id]})
-      render(true);note('Materi ditandai sudah dibaca.');break
-    case 'start':openQuiz(id);break
-    case 'resume':go(2);break
-    case 'pause':go(0);break
-    case 'step':
-      if(d) {commit({...state,draft:{...d,index:+id}});render()}
-      break
-    case 'submit': {
-      if(!d) break
-      const missing=d.questions.findIndex(q=>!validAnswer(q,d.responses[q.id]))
-      if(missing>=0) {
-        confirmAction('Jawaban belum lengkap','Periksa isian nomor '+(missing+1)+' sebelum mengirim evaluasi.','Periksa jawaban',()=>{
-          commit({...state,draft:{...d,index:missing}});render()
-        })
-      } else confirmAction('Kirim evaluasi?', 'Semua jawaban sudah terisi. Setelah dikirim, jawaban pada sesi ini tidak bisa diubah.', 'Kirim evaluasi',()=>{
-        commit(submit(state,new Date().toISOString()));attempt=0;go(3)
-      })
-      break
-    }
-    case 'result':attempt=+id;go(3);break
-    case 'tree':tab=3;go(5);break
     case 'tab':tab=+id;render();break
     case 'cancel':dialog.close();break
     case 'confirm':{const next=pending;pending=undefined;dialog.close();next?.();break}
-    case 'discard':confirmAction('Batalkan sesi?','Semua jawaban sementara akan dihapus.','Batalkan evaluasi',()=>{commit({...state,draft:null});render()});break
-    case 'reset':confirmAction('Reset seluruh progres?','Semua riwayat, jawaban dan status membaca akan dihapus dari akun ini.','Reset progres',()=>{
-      commit({...state,read:[],history:[],draft:null,current:lessons[0].id});attempt=0;render();note('Progres telah direset.')
-    });break
     case 'questions':bankId=id;tab=1;render();break
     case 'lesson':modal(lessonForm(lessons.find(m=>m.id===id)));break
     case 'up':case 'down':editLessons(swap(lessons,id,action==='up'?-1:1));break
@@ -177,10 +116,6 @@ document.addEventListener('click',e=>{
   const b=(e.target as Element).closest<HTMLElement>('[data-act]')
   if(b) handle(b.dataset.act!,b.dataset.id??'',b).catch(problem)
 },{signal})
-document.addEventListener('input',e=>{
-  const t=e.target as HTMLInputElement
-  if(t.name==='answer') try{record(t)}catch(error){render(true);problem(error)}
-},{signal})
 document.addEventListener('change',e=>{
   const t=e.target as HTMLSelectElement
   try {
@@ -190,6 +125,7 @@ document.addEventListener('change',e=>{
   } catch(error) {problem(error)}
 },{signal})
 document.addEventListener('submit',e=>{
+  if(!root.contains(e.target as Node)&&!dialog.contains(e.target as Node))return
   e.preventDefault()
   const form=e.target as HTMLFormElement
   try {
@@ -197,7 +133,7 @@ document.addEventListener('submit',e=>{
   }catch(error){problem(error)}
 },{signal})
 system.addEventListener('change',()=>{if(state.theme==='auto')document.documentElement.dataset.theme=system.matches?'dark':'light'},{signal})
-state=validateState(saved)
+state=validateState({...saved,draft:null})
 render()
 return ()=>{clearTimeout(timeout);delete document.documentElement.dataset.theme}
 }

@@ -7,10 +7,10 @@ import {prepare,validAnswer,type Question} from '../../src/quiz'
 
 export async function join(form:FormData){
   const {user}=await classroom()
-  const code=String(form.get('code')).trim().toLowerCase()
-  if(user.role!=='student'||!/^[0-9a-f-]{36}$/.test(code))redirect('/murid?error=code')
+  const code=String(form.get('code')).trim().toUpperCase()
+  if(user.teacher_id||!/^K[0-9]{4,19}$/.test(code))redirect('/murid?error=code')
   const updated=await db.query(`UPDATE accounts s SET teacher_id=t.id FROM accounts t
-    WHERE s.id=$1 AND s.role='student' AND t.role='teacher' AND t.class_code::text=$2`,[user.id,code])
+    WHERE s.id=$1 AND s.role='student' AND t.role='teacher' AND s.teacher_id IS NULL AND t.room_code=$2`,[user.id,code])
   redirect(updated.rowCount?'/murid':'/murid?error=code')
 }
 
