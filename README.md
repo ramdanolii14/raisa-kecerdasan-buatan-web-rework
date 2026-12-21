@@ -1,10 +1,30 @@
 # SIMA
 
-SIMA (Sistem Informasi Materi Adaptif) adalah aplikasi belajar Web Server kelas XI dengan Next.js App Router, TypeScript, dan PostgreSQL. Versi web ini mengadaptasi [versi desktop 1.0.1](https://github.com/ramdanolii14/Kecerdasan-Buatan-Rework/tree/v1.0.1). Guru mengatur materi dan melihat laporan kelas. Murid mengerjakan evaluasi dan membaca rekomendasi submateri.
+SIMA (Sistem Informasi Materi Adaptif) adalah aplikasi belajar Web Server kelas XI dengan Next.js App Router, TypeScript, Python, dan PostgreSQL. Versi web ini mengadaptasi [versi desktop 1.0.1](https://github.com/ramdanolii14/Kecerdasan-Buatan-Rework/tree/v1.0.1). Guru mengatur materi dan melihat laporan kelas. Murid mengerjakan evaluasi dan membaca rekomendasi submateri.
 
 ## Menjalankan aplikasi
 
-Gunakan Node.js 24, npm, dan PostgreSQL. Jika sudah memiliki basis data untuk SIMA, langsung lanjut ke pengaturan koneksi.
+Gunakan Node.js 24, npm, Python 3.12 dan PostgreSQL. Jika sudah memiliki basis data untuk SIMA, langsung lanjut ke pengaturan koneksi.
+
+### Mesin perhitungan Python
+
+Pastikan `python3 --version` berjalan dari terminal yang menjalankan Next.js. Di Arch Linux gunakan `sudo pacman -S --needed python`. Di Ubuntu atau Debian gunakan `sudo apt install python3`. Pengujian otomatis memakai Python 3.12. Seluruh modul Python yang dipakai tersedia di pustaka standar. Tidak ada paket pip, layanan HTTP tambahan, atau proses pelatihan.
+
+Jika lokasi interpreter berbeda, isi `SIMA_PYTHON=/lokasi/python3` dalam `.env.local` dan mulai ulang Next.js. Untuk `npm test`, perintah `python3` juga perlu tersedia di PATH. Saat memasang aplikasi pada server, sertakan [engine/sima.py](engine/sima.py) di direktori proyek. Lingkungan hosting harus mengizinkan Node.js menjalankan proses anak.
+
+[lib/engine.ts](lib/engine.ts) menjalankan satu proses Python per operasi melalui `execFile`. Data JSON dikirim melalui stdin dan hasil dibaca dari stdout dalam UTF-8. Batas waktu 15 detik dan batas keluaran 32 MiB. Python tidak membuka koneksi basis data. Next.js memeriksa identitas, kelas dan versi konfigurasi, kemudian menyimpan laporan setelah Python berhasil. Jika proses gagal saat penilaian, percobaan tetap terbuka. Periksa interpreter sebelum mengirim ulang jawaban.
+
+| Fungsi dalam engine/sima.py | Tanggung jawab |
+| --- | --- |
+| `prepare` | Memilih sampel dan mengacak soal serta opsi sesuai pengaturan |
+| `credit_for`, `grade` | Memeriksa jawaban, menghitung kredit, bobot, penalti, nilai dan ketuntasan |
+| `decide`, `feedback` | Menelusuri bank soal sesuai prioritas guru dan memilih pesan pada tiap langkah |
+| `recommend` | Menentukan modul dan bacaan lanjutan |
+| `evaluate` | Menyusun laporan tanpa menyertakan kunci mentah |
+| `verify` | Menghitung ulang nilai riwayat cadangan lama pada server sebelum dipulihkan atau disimpan |
+| `progress`, `participation` | Menghitung progres modul aktif dan jumlah murid yang sudah atau belum mengirim evaluasi |
+
+Laporan baru menyimpan `engine=python-v1`, `points`, `max`, `passed` dan `passMark` di JSON laporan. Panel guru dan murid memakai batas tuntas saat pengiriman. Perubahan pengaturan berikutnya tidak mengubah nilai lama. Laporan lama tetap dapat dibuka dan tidak dihitung ulang secara massal.
 
 ### PostgreSQL lokal di Ubuntu atau Debian
 
@@ -132,7 +152,7 @@ Setelah menyimpan, buka **Pengaturan > Pohon keputusan**, lalu pilih modul dan n
 
 **Kontrak data.** `Question.correctFeedback` dan `Question.wrongFeedback` adalah dua string berpasangan. Masing-masing maksimal 1.500 karakter setelah editor membuang spasi di awal dan akhir. `checkQuestion` menolak pasangan yang hanya berisi satu nilai, teks kosong, atau teks terlalu panjang. Soal lama tanpa kedua properti tetap dapat digunakan. Editor mengisi pesan standar yang dapat diganti guru. Kolom `explanation` dapat dikosongkan bila kedua deskripsi tersedia.
 
-**Pemilihan cabang.** Server memanggil `grade` lebih dahulu. Fungsi `feedbackFor(q, credit)` memilih `correctFeedback` jika kredit tepat 1 dan `wrongFeedback` jika kredit di bawah 1. Skor parsial tetap dihitung dalam nilai dan ditandai sebagai sebagian benar. Teks guru tidak diparsing sebagai aturan. Mengganti deskripsi saja tidak mengubah kunci, nilai, urutan atau tujuan modul.
+**Pemilihan cabang.** Server memanggil `grade` lebih dahulu. Fungsi `feedback(q, credit)` memilih `correctFeedback` jika kredit tepat 1 dan `wrongFeedback` jika kredit di bawah 1. Skor parsial tetap dihitung dalam nilai dan ditandai sebagai sebagian benar. Teks guru tidak diparsing sebagai aturan. Mengganti deskripsi saja tidak mengubah kunci, nilai, urutan atau tujuan modul.
 
 **Penyimpanan.** Setiap simpul yang dilewati disimpan dalam `report.decision.steps` dengan `id`, `topic`, `credit` dan `feedback` terpilih. Komponen [DecisionPath](app/decision-path.tsx) merender data yang sama bagi guru dan murid. Untuk laporan lama tanpa langkah terstruktur, komponen menampilkan `decision.details`. Mengubah isi pesan tidak mengubah hasil terdahulu.
 
@@ -162,11 +182,11 @@ Setelah menyimpan, buka **Pengaturan > Pohon keputusan**, lalu pilih modul dan n
 | --- | --- | --- |
 | 1 | [classroom](lib/classroom.ts) | Periksa sesi murid, baca `teacher_id`, muat konfigurasi guru dan hitung sidik konfigurasi |
 | 2 | [begin](app/murid/actions.ts) | Cocokkan pemilik kelas dan ID modul. Tolak modul tanpa soal |
-| 3 | [prepare](src/quiz.ts) | Salin soal, acak bila aktif, potong sesuai batas jumlah, lalu acak opsi bila diminta |
+| 3 | [prepare](engine/sima.py) | Salin soal, acak bila aktif, potong sesuai batas jumlah, lalu acak opsi bila diminta |
 | 4 | [begin](app/murid/actions.ts) | Simpan pertanyaan dan sidik konfigurasi dalam percobaan terbuka. Memulai ulang modul mengganti percobaan yang belum dikirim |
 | 5 | [Halaman murid](app/murid/page.tsx) | Server merender pertanyaan. Nama masukan memakai pola `q-<id>`. Browser mengirim ID sesi dan jawaban |
 | 6 | [finish](app/murid/actions.ts) | Periksa ID percobaan, murid, pemilik, status terbuka dan sidik konfigurasi. Validasi setiap jawaban |
-| 7 | [submit](src/state.ts) | Panggil `grade`, kemudian `topicDecision`, lalu `recommend` |
+| 7 | [evaluate](engine/sima.py) | Panggil `grade`, kemudian `decide`, lalu `recommend` |
 | 8 | [finish](app/murid/actions.ts) | Bentuk laporan, isi waktu pengiriman, kosongkan salinan pertanyaan, tutup percobaan |
 | 9 | [Hasil murid](app/murid/page.tsx) | Tampilkan skor, jalur, fokus, alasan, tautan materi dan ulasan bila diaktifkan |
 | 10 | [Hasil guru](app/teacher.tsx) | Kelompokkan laporan menurut akun murid dan tampilkan evaluasi terbaru dahulu per murid |
@@ -175,7 +195,7 @@ Kunci dan kredit dihitung di server. Mengubah nilai HTML atau mengirim angka sko
 
 ### Menghitung kredit dan nilai
 
-Untuk setiap baris soal, [src/quiz.ts](src/quiz.ts) memeriksa bentuk jawaban sebelum menghitung kredit.
+Untuk setiap baris soal, [credit_for](engine/sima.py) memeriksa bentuk jawaban sebelum menghitung kredit.
 
 | Jenis | Syarat kredit penuh |
 | --- | --- |
@@ -193,11 +213,13 @@ nilai = pembulatan(maks(0, jumlah poin / jumlah bobot × 100))
 tuntas = nilai >= batas tuntas
 ```
 
+Python memakai `fractions.Fraction` untuk angka desimal, toleransi, kredit, bobot, dan penalti. Pembulatan dilakukan satu kali pada skor akhir. Jika tepat di tengah, nilai dibulatkan ke atas. Misalnya 62,5 menjadi 63 pada nol angka desimal. Cadangan yang memakai aritmetika lama dapat ditolak bila nilai akhirnya berbeda setelah dihitung ulang. Simpan salinan asli untuk pemeriksaan.
+
 Penalti diterapkan sebelum pembulatan. `correct` menghitung soal dengan kredit tepat 1. Pohon menguji kredit per soal sebelum pembulatan. Kredit 0,5 masih menghentikan jalur meskipun skor akhir melampaui batas tuntas. Kolom lama `low` dan `high` dipertahankan demi kompatibilitas cadangan. Keduanya tidak menentukan cabang.
 
 ### Urutan keputusan secara rinci
 
-[topicDecision](src/topic-tree.ts) membuat peta dari ID soal ke kredit berdasarkan hasil penilaian. Setelah itu fungsi mengunjungi `lesson.questions` sesuai urutan bank guru. Setiap ID yang tidak ada di peta dilewati. Untuk soal yang disajikan, fungsi menambahkan satu baris ke jalur. Saat menemukan kredit kurang dari 1, fungsi menyimpan soal itu sebagai `missed` dan menghentikan penelusuran. Seluruh jawaban tetap masuk perhitungan skor.
+[decide](engine/sima.py) membuat peta dari ID soal ke kredit berdasarkan hasil penilaian. Setelah itu fungsi mengunjungi `lesson.questions` sesuai urutan bank guru. Setiap ID yang tidak ada di peta dilewati. Untuk soal yang disajikan, fungsi menambahkan satu baris ke jalur. Saat menemukan kredit kurang dari 1, fungsi menyimpan soal itu sebagai `missed` dan menghentikan penelusuran. Seluruh jawaban tetap masuk perhitungan skor.
 
 ```mermaid
 flowchart TD
@@ -223,11 +245,11 @@ flowchart TD
 | Seluruh soal bank benar di diagnostik | `advanced` | Gunakan tujuan tantangan |
 | Seluruh soal bank benar di modul biasa | `advanced` | Buka modul sesudahnya. Jika sudah terakhir, ulangi praktik dengan skenario lain |
 
-Aturan khusus d4 memeriksa ID, termasuk tiga kredit yang diperlukan. Bila d1, d2 atau d3 tidak diujikan, syarat praktik khusus tidak terpenuhi. Mengubah isi d4 tanpa mengganti ID tetap memicu aturan yang sama. Jika membuat asesmen lain, gunakan modul baru agar semantik khusus ini tidak ikut terpakai. Untuk mengubah syarat praktik, sunting `topicDecision` dan sesuaikan pengujian tabel keputusan.
+Aturan khusus d4 memeriksa ID, termasuk tiga kredit yang diperlukan. Bila d1, d2 atau d3 tidak diujikan, syarat praktik khusus tidak terpenuhi. Mengubah isi d4 tanpa mengganti ID tetap memicu aturan yang sama. Jika membuat asesmen lain, gunakan modul baru agar semantik khusus ini tidak ikut terpakai. Untuk mengubah syarat praktik, sunting `decide` dan sesuaikan pengujian tabel keputusan.
 
 `subtopic(q)` memakai judul guru, lalu judul bawaan berdasarkan ID, lalu teks pertanyaan. `readingFor(q)` memilih bacaan guru. Untuk soal lama tanpa judul khusus, fungsi dapat memakai bacaan bawaan berdasarkan ID. Bila tidak ada bacaan, gunakan ringkasan modul. Pada sampel yang benar seluruhnya, murid mendapat petunjuk untuk memeriksa submateri yang belum diuji.
 
-[recommend](src/state.ts) menyelesaikan pemetaan ke objek modul sebenarnya. Hanya modul ber-ID `diagnostik` dengan `incomplete` bernilai salah yang menggunakan tujuan tetap. Bila pemetaan kosong, `advanced` bergerak ke modul berikutnya dan dua jalur lainnya tetap di modul yang sama. Tindakan hasil adalah `read`. Membuka hasil tidak memulai kuis baru secara otomatis.
+[recommend](engine/sima.py) menyelesaikan pemetaan ke objek modul sebenarnya. Hanya modul ber-ID `diagnostik` dengan `incomplete` bernilai salah yang menggunakan tujuan tetap. Bila pemetaan kosong, `advanced` bergerak ke modul berikutnya dan dua jalur lainnya tetap di modul yang sama. Tindakan hasil adalah `read`. Membuka hasil tidak memulai kuis baru secara otomatis.
 
 ### Contoh yang dapat direproduksi
 
@@ -379,9 +401,10 @@ npm run test:ui
 
 | Berkas uji | Hal yang diperiksa |
 | --- | --- |
-| [tests/topic-tree.test.mjs](tests/topic-tree.test.mjs) | Seluruh 1.024 kombinasi benar atau salah untuk sepuluh soal diagnostik. Urutan penyajian dibalik untuk menguji prioritas bank. Juga memeriksa sampel, tujuan khusus, dan migrasi |
-| [tests/model.test.mjs](tests/model.test.mjs) | Setiap soal menjadi kesalahan pertama, bacaan khusus guru, tujuan tidak valid dan validasi nilai cadangan |
-| [tests/quiz.test.mjs](tests/quiz.test.mjs) | Kredit parsial, bobot, toleransi angka, penalti, pengacakan |
+| [tests/test_engine.py](tests/test_engine.py) | Seluruh 1.024 pola diagnostik dalam urutan terbalik, setiap submateri, skor, toleransi, cadangan, sampel dan statistik |
+| [tests/topic-tree.test.mjs](tests/topic-tree.test.mjs) | Integrasi Python dengan tujuan khusus, cabang parsial, pesan dan migrasi |
+| [tests/model.test.mjs](tests/model.test.mjs) | Soal guru, bacaan khusus dan tujuan tidak valid |
+| [tests/quiz.test.mjs](tests/quiz.test.mjs) | Pengacakan dan penilaian sampel melalui proses Python |
 | [tests/storage.test.mjs](tests/storage.test.mjs) | Migrasi kelas lama |
 | [tests/ui.mjs](tests/ui.mjs) | Pembuatan akun, pembatasan panel, pergantian kata sandi, editor, pengiriman sepuluh jawaban dan hasil pada dua peran |
 

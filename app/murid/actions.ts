@@ -2,9 +2,8 @@
 import {redirect} from 'next/navigation'
 import {classroom} from '../../lib/classroom'
 import {db} from '../../lib/db'
-import {feedbackFor} from '../../src/topic-tree'
-import {initial,submit} from '../../src/state'
-import {prepare,validAnswer,type Question} from '../../src/quiz'
+import {prepare,evaluate} from '../../lib/engine'
+import {validAnswer,type Question} from '../../src/quiz'
 
 export async function join(form:FormData){
   const {user}=await classroom()
@@ -19,7 +18,7 @@ export async function begin(form:FormData){
   const {user,config,owner,fingerprint}=await classroom()
   const lesson=config.course.lessons.find(l=>l.id===form.get('lesson'))
   if(!lesson?.questions.length||form.get('owner')!==owner) redirect('/murid?error=changed')
-  const questions=prepare(lesson.questions,config.policy)
+  const questions=await prepare(lesson.questions,config.policy)
   const row=await db.query(`INSERT INTO student_attempts(student_id,owner_id,module_id,fingerprint,questions)
     VALUES ($1,$2,$3,$4,$5) ON CONFLICT(student_id,owner_id,module_id) WHERE submitted_at IS NULL
     DO UPDATE SET questions=excluded.questions,fingerprint=excluded.fingerprint,id=excluded.id RETURNING id`,
@@ -36,10 +35,7 @@ export async function finish(form:FormData){
   const questions:Question[]=draft.questions
   const responses=Object.fromEntries(questions.map(q=>[q.id,form.getAll('q-'+q.id).map(String)]))
   if(questions.some(q=>!validAnswer(q,responses[q.id])))redirect('/murid?quiz='+id+'&error=answer')
-  const state=submit({...initial,config,draft:{moduleId:draft.module_id,questions,responses,index:0}},new Date().toISOString())
-  const {title,result,decision,suggestion}=state.history[0]
-  const report={title,score:result.score,total:result.total,correct:result.correct,decision,suggestion,
-    review:config.policy.review?result.rows.map(r=>({prompt:r.q.prompt,answer:r.answer,credit:r.credit,feedback:feedbackFor(r.q,r.credit),explanation:r.q.explanation})):[]}
+  const report=await evaluate(config,{moduleId:draft.module_id,questions,responses,index:0})
   await db.query(`UPDATE student_attempts SET submitted_at=now(),report=$1,questions=NULL
     WHERE id=$2 AND student_id=$3 AND owner_id=$4 AND submitted_at IS NULL`,[JSON.stringify(report),id,user.id,owner])
   redirect('/murid?result='+id)

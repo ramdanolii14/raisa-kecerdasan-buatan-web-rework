@@ -120,6 +120,7 @@ async function scenario(engine,width,height) {
     }
     await click('Kirim jawaban')
     await page.getByText('Jalur pohon keputusan').waitFor()
+    await page.getByText(/Batas tuntas 85/).waitFor()
     await page.getByRole('heading',{name:'Menyunting konfigurasi dengan nano',exact:true}).waitFor()
     const path=await el('.branch-path').innerText()
     assert.ok(path.includes(positive)&&path.includes(negative))
@@ -151,6 +152,7 @@ async function scenario(engine,width,height) {
     await page.getByText('Budi Saputra',{exact:true}).waitFor()
     await el('summary').first().click()
     await page.getByText('Jalur pohon keputusan').waitFor()
+    await page.getByText(/Batas tuntas 85/).waitFor()
     assert.match(await el('main').innerText(),/Menyunting konfigurasi dengan nano/)
     assert.equal(await el('.branch-path').innerText(),path)
     await shot('hasil-guru')

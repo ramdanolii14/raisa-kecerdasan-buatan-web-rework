@@ -1,4 +1,5 @@
 export default {
+  outputFileTracingIncludes:{'/*':['./engine/sima.py']},
   poweredByHeader:false,
   devIndicators:false,
   experimental:{serverActions:{bodySizeLimit:'6mb'}},

@@ -1,4 +1,5 @@
 import DecisionPath from './decision-path'
+import {participation} from '../lib/engine'
 import {db} from '../lib/db'
 import {StudentForm} from './accounts'
 import Navbar from './navbar'
@@ -19,6 +20,7 @@ export default async function Teacher({user,view}:{user:User,view:string}){
     WHERE t.owner_id=$1 AND a.teacher_id=$1 AND a.role='student' AND t.submitted_at IS NOT NULL
     ORDER BY t.submitted_at DESC`,[user.id])).rows:[]
   const completed=students.filter(s=>s.attempts)
+  const stats=settings?null:await participation(students.map(s=>s.attempts))
   return <div className="teacher">
     <Navbar role="teacher" name={user.username} active={settings?'Pengaturan':results?'Hasil Belajar':'Murid'}/>
     <main>
@@ -28,9 +30,9 @@ export default async function Teacher({user,view}:{user:User,view:string}){
         <p>{results?'Buka evaluasi untuk melihat nilai dan jalur keputusan setiap murid.':'Kelola akun dan pantau keikutsertaan murid dalam evaluasi.'}</p>
       </div>
       <div className="figures">
-        <div><Users/><span>Total murid</span><b>{students.length}</b></div>
-        <div><ClipboardCheck/><span>Sudah mengerjakan</span><b>{completed.length}</b></div>
-        <div><Clock/><span>Belum mengerjakan</span><b>{students.length-completed.length}</b></div>
+        <div><Users/><span>Total murid</span><b>{stats?.total}</b></div>
+        <div><ClipboardCheck/><span>Sudah mengerjakan</span><b>{stats?.completed}</b></div>
+        <div><Clock/><span>Belum mengerjakan</span><b>{stats?.pending}</b></div>
       </div>
       {results?<div className="reports">
         {!completed.length&&<div className="panel blank"><ChartNoAxesColumn/><b>Belum ada hasil</b><p>Hasil akan muncul setelah murid mengirim jawaban.</p></div>}
@@ -40,6 +42,7 @@ export default async function Teacher({user,view}:{user:User,view:string}){
           {rows.filter(row=>row.student_id===student.id).map(({id,report:r,submitted_at})=>
             <details key={id}><summary><span className="report-grade">{r.score}/100</span>{r.title}<small>{r.decision.focus||r.suggestion?.title||r.decision.label.title}</small></summary>
               <small>{submitted_at.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})} WITA · {r.correct} dari {r.total} benar penuh</small>
+              {r.engine&&<p>{r.passed?'Tuntas':'Belum tuntas'} · Batas tuntas {r.passMark}</p>}
               <h3>Jalur pohon keputusan</h3>
               <DecisionPath decision={r.decision}/>
               <b>{r.decision.label.title}</b><p>{r.suggestion?.reason}</p>

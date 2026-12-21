@@ -6,7 +6,7 @@ import { btn, current, esc } from './views.ts'
 import { treeView, settings, readForm, lessonForm, questionForm, keyFields, optionField } from './studio.ts'
 import { download, migrate, pickFile, readJson } from './storage.ts'
 
-export function mount(saved:State,persist:(s:State)=>void,signal:AbortSignal){
+export function mount(saved:State,persist:(s:State)=>void,signal:AbortSignal,verifyBackup:(raw:string)=>Promise<boolean>){
 const root=document.querySelector<HTMLElement>('#app')!
 const dialog=document.querySelector<HTMLDialogElement>('dialog')!
 const toast=document.querySelector<HTMLElement>('#toast')!
@@ -74,6 +74,7 @@ async function importData(action:string) {
     checkConfig(data.config)
   }
   const next=action==='restore'?migrate(data):{...initial,config:data.config,current:data.config.course.lessons[0].id,theme:state.theme}
+  if(next.history.length)ensure(await verifyBackup(JSON.stringify(next)),'Nilai cadangan tidak sesuai dengan jawaban.')
   confirmAction('Ganti data akun?', 'Materi, pengaturan, dan progres saat ini akan diganti. Ekspor cadangan dahulu bila diperlukan.','Ganti data',()=>{
     commit({...next,draft:null});bankId='';tab=0;render();note('Data berhasil diimpor.')
   })

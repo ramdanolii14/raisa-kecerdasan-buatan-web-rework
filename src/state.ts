@@ -1,7 +1,7 @@
-import { topicDecision, destinations, type Setup, type Decision } from './topic-tree.ts'
+import { destinations, type Setup, type Decision } from './topic-tree.ts'
 import { course,currentCourse } from './course.ts'
-import type { Course, Lesson } from './course.ts'
-import { ensure, between, unique, validId, validText, freeze, prepare, grade, checkQuestion, checkPolicy, initialPolicy, validAnswer } from './quiz.ts'
+import type { Course } from './course.ts'
+import { ensure, between, unique, validId, validText, freeze, type Grade, checkQuestion, checkPolicy, initialPolicy, validAnswer } from './quiz.ts'
 import type { Policy, Responses, Question } from './quiz.ts'
 export type Config = Readonly<{course:Course,policy:Policy,setup:Setup}>
 export function rulesOnly(c:Config):Config{
@@ -12,7 +12,7 @@ export type Draft = Readonly<{
 }>
 export type Suggestion = Readonly<{moduleId:string, action:'read'|'quiz', reason:string, title:string}>
 export type Attempt = Readonly<{
-  date:string, title:string, moduleId:string, policy:Policy, result:ReturnType<typeof grade>,
+  date:string, title:string, moduleId:string, policy:Policy, result:Grade,
   decision:Decision, suggestion:Suggestion|null, rules:boolean
 }>
 export type State = Readonly<{
@@ -45,37 +45,6 @@ export function checkConfig({course:c,policy,setup}:Config) {
   }
 }
 
-export function recommend(lessons:readonly Lesson[], id:string, d:Decision, setup:Setup):Suggestion|null {
-  if (!d.label) return null
-  const route = d.label.target
-  // Semua jalur membuka petunjuk tugas terlebih dahulu; siswa dapat mulai kuis dari materi.
-  const action = 'read' as const
-  const i = lessons.findIndex(l=>l.id===id)
-  const fixed = id==='diagnostik' && !d.incomplete ? setup.routes[route] : ''
-  const target = fixed ? lessons.find(l=>l.id===fixed) :
-    route === 'advanced' ? lessons[i+1] ?? lessons[i] : lessons[i]
-  if (!target) return null
-  const last = route==='advanced' && !fixed && target.id===id
-  const reason=d.reading || (last?'Semua submateri telah diperiksa. Ulangi praktik dengan skenario lain.':'Lanjutkan ke materi berikutnya.')
-  return {moduleId:target.id,action,reason,title:target.title}
-}
-export function start(s:State, l:Lesson):State {
-  ensure(l.questions.length,'Modul ini belum memiliki soal. Tambahkan di Pengaturan.')
-  return freeze({...s,current:l.id,draft:{moduleId:l.id, questions:prepare(l.questions,s.config.policy), index:0,responses:{}}})
-}
-
-export function submit(s:State, date:string):State {
-  const {draft,config:{policy,setup,course:c}} = s
-  ensure(draft,'Evaluasi belum dimulai.')
-  const lesson = c.lessons.find(l=>l.id===draft.moduleId)
-  ensure(lesson,'Materi tidak ditemukan.')
-  const result = grade(draft.questions,draft.responses,policy)
-  const decision=topicDecision(lesson,result)
-  const suggestion = recommend(c.lessons,lesson.id,decision,setup)
-  const attempt = {date,title:lesson.title,moduleId:lesson.id,policy,result,decision,suggestion,rules:true}
-  return freeze({...s,current:lesson.id,history:[attempt,...s.history],draft:null})
-}
-
 export function validateState(s:State) {
   ensure(s.version===1 && ['light','dark','auto'].includes(s.theme),'Versi cadangan tidak sesuai.')
   checkConfig(s.config)
@@ -91,8 +60,12 @@ export function validateState(s:State) {
       (!a.suggestion || (validId(a.suggestion.moduleId) && ['read','quiz'].includes(a.suggestion.action) &&
       validText(a.suggestion.title,150) && validText(a.suggestion.reason))) &&
       Array.isArray(a.result.rows) && between(a.result.rows.length,1,200),'Riwayat tidak valid.')
-    const result = grade(a.result.rows.map(r=>r.q),Object.fromEntries(a.result.rows.map(r=>[r.q.id,r.answer])),a.policy)
-    ensure(canonical(result) === canonical(a.result),'Nilai pada cadangan berbeda dari perhitungan jawaban.')
+    checkPolicy(a.policy)
+    ensure(unique(a.result.rows.map(r=>r.q.id)), 'ID soal duplikat.')
+    for(const row of a.result.rows){
+      checkQuestion(row.q)
+      ensure(validAnswer(row.q,row.answer),'Jawaban cadangan tidak sesuai.')
+    }
   }
   const d=s.draft
   if (d) {

@@ -98,44 +98,7 @@ export function validAnswer(q: Question, a: Answer): boolean {
     (!q.options.length || a.every(v => q.options.includes(v)))
 }
 
-function fraction(q: Question, a: Answer, partial: boolean) {
-  if (q.kind === 'text') return Number(q.keys.some(k => normalize(k, q.exact) === normalize(a[0], q.exact)))
-  if (q.kind === 'number') {
-    const x = asNumber(a[0]), y = asNumber(q.keys[0])
-    return Number(x === y || (q.tolerance > 0 && Math.abs(x - y) <= q.tolerance + Number.EPSILON * Math.abs(y)))
-  }
-  const hits = a.filter(v => q.keys.includes(v)).length
-  if (q.kind === 'multi' && partial) return Math.max(0, (hits - (a.length - hits)) / q.keys.length)
-  return Number(hits === q.keys.length && hits === a.length)
-}
-
-export function grade(questions: readonly Question[], answers: Responses, policy: Policy) {
-  checkPolicy(policy)
-  ensure(questions.length && unique(questions.map(q => q.id)), 'Belum ada soal atau ada ID soal yang sama.')
-  const rows = questions.map((q, i) => {
-    checkQuestion(q)
-    const answer = answers[q.id]
-    ensure(validAnswer(q, answer), 'Periksa jawaban nomor ' + (i + 1) + '.')
-    const credit = fraction(q, answer, policy.partial)
-    const weight = policy.method === 'equal' ? 1 : q.weight
-    return { q, answer, credit, weight, points: weight * (credit || -policy.penalty / 100 || 0) } as const
-  })
-  const points = rows.reduce((s, r) => s + r.points, 0)
-  const max = rows.reduce((s, r) => s + r.weight, 0)
-  const score = round(Math.max(0, points / max * 100), policy.decimals)
-  return freeze({ score, points, max, passed: score >= policy.pass, rows,
-    correct: rows.filter(r => r.credit === 1).length, total: rows.length } as const)
-}
-
-function shuffled<T>(input: readonly T[]) {
-  const copy = [...input]
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
-  }
-  return copy
-}
-export function prepare(questions: readonly Question[], p: Policy) {
-  const selected = (p.shuffle ? shuffled(questions) : questions).slice(0, p.limit || questions.length)
-  return freeze(selected.map(q => p.mixOptions ? { ...q, options: shuffled(q.options) } : q))
-}
+export type Grade = Readonly<{
+  score:number, points:number, max:number, passed:boolean, correct:number, total:number,
+  rows:readonly {q:Question, answer:Answer, credit:number, weight:number, points:number}[]
+}>

@@ -1,5 +1,6 @@
 import DecisionPath from '../decision-path'
 import Reading from './reading'
+import {progress as calculateProgress} from '../../lib/engine'
 import {classroom} from '../../lib/classroom'
 import {db} from '../../lib/db'
 import Navbar from '../navbar'
@@ -19,8 +20,6 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
   const progress=(await db.query(`SELECT DISTINCT module_id FROM student_attempts
     WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NOT NULL AND archived_at IS NULL`,[user.id,owner])).rows
   const done=new Set(progress.map(p=>p.module_id))
-  const count=lessons.filter(l=>l.questions.length&&done.has(l.id)).length
-  const total=lessons.filter(l=>l.questions.length).length
   const history=(await db.query(`SELECT id,report->>'title' AS title,report->>'score' AS score,submitted_at
     FROM student_attempts WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NOT NULL AND archived_at IS NULL
     ORDER BY submitted_at DESC LIMIT 50`,[user.id,owner])).rows
@@ -28,6 +27,8 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
     WHERE student_id=$1 AND owner_id=$2 AND archived_at IS NULL AND id::text=$3`,[user.id,owner,query.quiz||query.result])).rows[0]:null
   const lesson=lessons.find(l=>l.id===(attempt?.module_id??query.lesson))
   const report=attempt?.report
+  const overview=!showHistory&&!report&&!lesson
+  const {count,total}=overview?await calculateProgress(lessons.filter(l=>l.questions.length).map(l=>l.id),[...done]):{count:0,total:0}
   const target=lessons.find(l=>l.id===report?.suggestion?.moduleId)
   const start=(l:Lesson)=>l.questions.length>0&&<form action={begin}>
     <input type="hidden" name="owner" value={owner}/><input type="hidden" name="lesson" value={l.id}/>
@@ -45,7 +46,8 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
             <span className="avatar"><ClipboardList size={19}/></span><span className="grow">{h.title}<small>{h.submitted_at.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})} WITA</small></span><b>{h.score} / 100</b><ArrowRight size={17}/></a>)}</div>}
         </>:report?<><h1>Hasil evaluasi</h1>
         <section className="panel pad result-head"><h2>{report.title}</h2>
-          <div className="score">{report.score} / 100</div><p>{report.correct} dari {report.total} jawaban benar penuh</p></section>
+          <div className="score">{report.score} / 100</div><p>{report.correct} dari {report.total} jawaban benar penuh</p>
+          {report.engine&&<p>{report.passed?'Tuntas':'Belum tuntas'} · Batas tuntas {report.passMark}</p>}</section>
         <section className="panel pad"><h2>Jalur pohon keputusan</h2>
           <DecisionPath decision={report.decision}/>
           <small>Rekomendasi submateri</small>

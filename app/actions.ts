@@ -5,6 +5,7 @@ import {cookies} from 'next/headers'
 import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
 import {db,digest,session} from '../lib/db'
+import {verify} from '../lib/engine'
 import {initial,validateState} from '../src/state'
 const derive=promisify(scrypt)
 
@@ -38,11 +39,23 @@ export async function logout(){
   redirect('/')
 }
 
+export async function verifyBackup(raw:string){
+  if(typeof raw!=='string'||Buffer.byteLength(raw)>4000000)return false
+  const user=await session()
+  if(user?.role!=='teacher')return false
+  const state=validateState(JSON.parse(raw))
+  return !state.history.length||await verify(state.history)
+}
+
 export async function save(account:string,revision:number,raw:string){
   const token=(await cookies()).get('raisa')?.value
   if(!token||typeof account!=='string'||!Number.isSafeInteger(revision)) return false
   if(typeof raw!=='string'||Buffer.byteLength(raw)>4000000) return false
-  validateState(JSON.parse(raw))
+  const state=validateState(JSON.parse(raw))
+  if(state.history.length){
+    const user=await session()
+    if(user?.role!=='teacher'||user.id!==account||!await verify(state.history))return false
+  }
   const result=await db.query(`UPDATE workspaces w SET data=$1::jsonb,revision=revision+1,updated_at=now()
     FROM sessions s WHERE s.token_hash=$2 AND s.expires_at>now() AND w.account_id=s.account_id
     AND EXISTS (SELECT 1 FROM accounts WHERE id=w.account_id AND role='teacher') AND w.account_id=$3 AND w.revision=$4`,[raw,digest(token),account,revision])

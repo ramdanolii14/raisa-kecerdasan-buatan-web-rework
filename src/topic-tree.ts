@@ -1,5 +1,5 @@
 import type {Lesson} from './course.ts'
-import type {Question,grade} from './quiz.ts'
+import type {Question} from './quiz.ts'
 
 export const destinations=['remedial','practice','advanced'] as const
 type Route=typeof destinations[number]
@@ -54,28 +54,3 @@ export function feedbackFor(q:Question,credit:number){
     : q.wrongFeedback??'Tinjau kembali submateri ini sebelum mencoba lagi.'
 }
 
-// Yes continues to the next prerequisite. No stops at its teaching material.
-export function topicDecision(lesson:Lesson,result:ReturnType<typeof grade>):Decision {
-  const credit=new Map(result.rows.map(r=>[r.q.id,r.credit]))
-  const steps:Step[]=[]
-  let missed:Question|undefined
-  for(const q of lesson.questions){
-    const value=credit.get(q.id)
-    if(value===undefined)continue
-    steps.push({id:q.id,topic:subtopic(q),credit:value,feedback:feedbackFor(q,value)})
-    if(value!==1){missed=q;break}
-  }
-  const complete=credit.size===lesson.questions.length
-  const diagnostic=lesson.id==='diagnostik'
-  const route:Route=missed
-    ? diagnostic && missed.id==='d4' && ['d1','d2','d3'].every(id=>credit.get(id)===1)?'practice':'remedial'
-    : complete?'advanced':'practice'
-  const title=missed?'Pelajari '+subtopic(missed).slice(0,140):
-    complete?'Semua prasyarat terpenuhi':'Lanjutkan pemeriksaan submateri'
-  const next=lesson.questions.find(q=>!credit.has(q.id))
-  return {name:'Pohon keputusan topik',demo:false,error:'',steps,
-    details:steps.map(s=>s.topic+(s.credit===1?' dijawab benar.':' perlu ditinjau.')).join('\n'),
-    label:{value:route,title,target:route},
-    incomplete:!complete&&!missed,focus:missed?subtopic(missed):next?subtopic(next):undefined,
-    reading:missed?(readingFor(missed)||lesson.summary):next?'Sebagian soal belum diujikan. Pelajari bagian ini sebelum melanjutkan.':undefined}
-}

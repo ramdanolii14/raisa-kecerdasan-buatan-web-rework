@@ -2,7 +2,7 @@
 import {useEffect} from 'react'
 import {mount} from '../src/app'
 import type {State} from '../src/state'
-import {save} from './actions'
+import {save,verifyBackup} from './actions'
 
 type User={id:string,username:string,revision:number,data:State}
 export default function Workspace({user}:{user:User}){
@@ -39,7 +39,7 @@ export default function Workspace({user}:{user:User}){
     window.addEventListener('beforeunload',event=>{
       if(busy||failed){event.preventDefault();event.returnValue=true}
     },{signal})
-    const cleanup=mount(user.data,persist,signal)
+    const cleanup=mount(user.data,persist,signal,verifyBackup)
     return ()=>{controller.abort();cleanup()}
   },[user])
   return <><div id="account"><span>{user.username}</span><small role="status" id="sync">Tersimpan</small></div>
