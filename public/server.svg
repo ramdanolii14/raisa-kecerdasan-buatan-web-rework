@@ -1,0 +1,22 @@
+<svg viewBox="0 0 430 260" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <title>Server web dan klien</title>
+  <g stroke="#a7adb4" stroke-width="1" opacity=".36">
+    <path d="M0 220h430M20 190h390M48 160h330M75 130h280M102 100h225M130 70h170"/>
+    <path d="M85 0v260M145 0v260M205 0v260M265 0v260M325 0v260M385 0v260"/>
+  </g>
+  <g stroke="#edf0f2" stroke-linejoin="round" stroke-width="2">
+    <path d="M91 154h79l33-31h69" stroke-dasharray="5 7"/>
+    <path d="M261 123l-10-7v14z" fill="#edf0f2"/>
+    <rect x="48" y="121" width="86" height="58" rx="8" fill="#383d43"/>
+    <rect x="59" y="131" width="64" height="38" rx="3" fill="#202428"/>
+    <path d="M76 179v12m30-12v12m-38 0h46"/>
+    <rect x="237" y="42" width="117" height="159" rx="12" fill="#30353a"/>
+    <rect x="248" y="54" width="95" height="37" rx="6" fill="#484e54"/>
+    <rect x="248" y="101" width="95" height="37" rx="6" fill="#484e54"/>
+    <rect x="248" y="148" width="95" height="37" rx="6" fill="#484e54"/>
+    <path d="M261 67h42m-42 47h42m-42 47h42" stroke="#c3c8cd"/>
+    <circle cx="327" cy="72.5" r="4" fill="#e9ecef"/>
+    <circle cx="327" cy="119.5" r="4" fill="#e9ecef"/>
+    <circle cx="327" cy="166.5" r="4" fill="#e9ecef"/>
+  </g>
+</svg>

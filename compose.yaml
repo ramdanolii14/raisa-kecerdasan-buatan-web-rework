@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: raisa
+      POSTGRES_PASSWORD: raisa
+      POSTGRES_DB: raisa
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "raisa"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+volumes:
+  pgdata:
