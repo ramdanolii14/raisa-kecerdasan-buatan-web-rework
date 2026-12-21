@@ -1,6 +1,6 @@
 # Raisa Web
 
-Aplikasi belajar Web Server kelas XI dengan Next.js App Router, TypeScript, dan PostgreSQL. Versi web ini mengadaptasi [Raisa 1.0.1](https://github.com/ramdanolii14/Kecerdasan-Buatan-Rework/tree/v1.0.1). Setiap akun memiliki materi, pengaturan, jawaban sementara, dan riwayat sendiri.
+Aplikasi belajar Web Server kelas XI dengan Next.js App Router, TypeScript, dan PostgreSQL. Versi web ini mengadaptasi [Raisa 1.0.1](https://github.com/ramdanolii14/Kecerdasan-Buatan-Rework/tree/v1.0.1). Guru mengatur materi dan melihat laporan kelas. Murid mengerjakan evaluasi dan membaca rekomendasi submateri.
 
 ## Menjalankan aplikasi
 
@@ -34,43 +34,322 @@ npm run db:init
 npm run dev
 ```
 
-Perintah db:init membuat tabel dan indeks yang belum ada. Buka [localhost:3000](http://localhost:3000), pilih **Buat akun baru**, lalu mulai asesmen.
+### Instalasi baru dan pembaruan
 
-## Panel guru dan murid
-
-Sesudah memperbarui proyek, jalankan `npm run db:init` untuk menambahkan kolom peran, kode kelas, dan tabel hasil. Akun lama tetap menjadi pemilik kelas dengan peran guru. Akun baru memilih peran saat mendaftar. Setiap guru hanya mengelola kelasnya sendiri.
-
-1. Guru membuka **Pengaturan > Bank soal**, memilih modul dan mengedit soal. Isi judul submateri serta bacaan yang ditampilkan ketika jawaban belum tepat.
-2. Urutkan soal dari prasyarat paling dasar. Lihat urutan di **Pohon keputusan**. Atur tujuan penguatan, praktik dan tantangan untuk asesmen awal.
-3. Tunggu status **Tersimpan**, buka **Kode kelas**, lalu bagikan kode ke murid. Gunakan **Pratinjau panel murid** untuk mencoba kelas sendiri.
-4. Murid mendaftar sebagai **Murid** dan membuka `/murid`. Tempel kode guru dan pilih **Gabung kelas**. Tanpa kode tersedia materi bawaan. Satu kelas aktif tiap akun. Gabung lagi dengan kode lama untuk membuka riwayat kelas tersebut.
-5. Pilih modul, baca materi dan kerjakan soal. Server menghitung nilai dan memeriksa jawaban menurut urutan bank soal meskipun penyajian diacak. Jawaban benar penuh melanjutkan pemeriksaan. Kesalahan pertama atau nilai parsial memilih bacaan terkait. Bila semua benar, murid beralih ke modul berikutnya atau pengayaan di modul terakhir.
-6. Untuk menguji seluruh prasyarat, gunakan batas soal 0. Jika sebagian soal tidak diujikan, jawaban benar pada sampel belum berarti modul selesai. Riwayat menampilkan 50 hasil terbaru. Jawaban murid disimpan sebagai hasil setelah dikirim. Jika isi kelas berubah selama pengerjaan, buka kembali soal.
-
-Nilai dan riwayat disimpan per murid. Paket JSON dan cadangan hanya untuk pengelola karena dapat memuat kunci. Aplikasi menggunakan aturan pohon keputusan saja. Pengaturan prediksi dalam cadangan lama diabaikan.
-
-## Penyimpanan dan operasi
-
-Server Actions memvalidasi sesi dan isi cadangan sebelum memperbarui PostgreSQL. Setiap akun memiliki satu dokumen JSONB dengan batas 4.000.000 byte. Nomor revisi mencegah tab lama menimpa data baru. Jika penyimpanan gagal, ekspor cadangan dari tab tersebut sebelum memuat ulang. Sesi berlaku 14 hari. Simpan kata sandi dengan baik karena belum tersedia pemulihan lewat email.
-
-Untuk produksi, siapkan PostgreSQL persisten dengan kredensial khusus, aktifkan HTTPS dan APP_HTTPS=true, lalu jalankan npm run db:init, npm run build dan npm start. Jalankan server dari direktori proyek agar assets/icons.svg tersedia. Batasi pendaftaran pada jaringan kelas jika diperlukan dan jadwalkan pencadangan PostgreSQL.
-
-## Pengujian
+Pada instalasi baru, buka terminal kedua di direktori proyek dan buat guru lewat perintah berikut. Ganti `ramdan` dengan nama pengguna pilihan.
 
 ```sh
+node scripts/teacher.mjs ramdan
+```
+
+Perintah ini menghasilkan kata sandi acak dan menampilkannya sekali di terminal. Simpan secara pribadi. Untuk pengujian otomatis, skrip menerima variabel lingkungan `RAISA_PASSWORD` sepanjang 10 hingga 128 karakter. Skrip menolak nama yang sudah digunakan. Tidak tersedia pendaftaran guru di browser.
+
+Jika sudah menggunakan versi sebelumnya, jalankan langkah berikut setelah mencadangkan basis data dan menghentikan server pengembangan.
+
+```sh
+git pull origin main
+npm ci
+npm run db:init
+npm run dev
+```
+
+Gunakan akun guru yang sudah ada. `db:init` membaca `schema.sql` di dalam transaksi. Skrip membuat tabel, kolom dan indeks yang belum ada. Perintah ini tidak menghapus akun, tidak menghapus hasil, dan tidak membuat role PostgreSQL. Jika sudah memiliki server PostgreSQL, periksa koneksi sebelum membuat role baru.
+
+```sh
+psql -h 127.0.0.1 -U raisa -d raisa -c 'SELECT current_user, current_database()'
+```
+
+Buka [Raisa lokal](http://localhost:3000). Pada server produksi, gunakan kredensial khusus, HTTPS, `APP_HTTPS=true`, pencadangan PostgreSQL, `npm run build` dan `npm start`. Aplikasi perlu akses baca ke `assets/icons.svg` dari direktori kerja. Simpan konfigurasi rahasia di luar Git.
+
+## Peran, akun dan kelas
+
+| Tindakan | Guru | Murid |
+| --- | --- | --- |
+| Masuk | Halaman utama dengan daftar murid | Halaman penggantian kata sandi awal atau `/murid` |
+| Membuat akun | Satu murid per formulir | Tidak tersedia |
+| Mengubah materi, soal, bobot dan tujuan | Kelas sendiri | Tidak tersedia |
+| Mengirim evaluasi | Tidak tersedia | Modul dalam kelas aktif |
+| Melihat hasil | Murid kelas sendiri | Hasil pribadi |
+| Melihat kunci | Editor soal | Pembahasan sesuai kebijakan sesudah mengirim |
+
+1. Guru masuk ke **Murid**, mengisi nama lengkap dan nama pengguna, lalu memilih **Buat akun murid**. Nama pengguna dinormalisasi ke huruf kecil dan harus unik di seluruh aplikasi. Panjangnya 3 hingga 40 karakter dari huruf Latin, angka, titik, garis bawah dan tanda hubung.
+2. Server membuat kata sandi awal dengan pola `Raisa-<12 karakter acak>`. Akhiran berasal dari sembilan byte acak dalam format base64url. Setiap akun menerima nilai berbeda. Salin sebelum meninggalkan halaman dan berikan hanya kepada murid terkait.
+3. PostgreSQL menyimpan hash scrypt dan salt. Kolom `temporary` menandai kewajiban mengganti kata sandi. Kata sandi baru harus sama pada kedua kolom, sepanjang 10 hingga 128 karakter dan tidak diawali `Raisa-`.
+4. Guru dapat membuka nama murid, memilih **Atur ulang akses**, lalu membuat kata sandi baru. Sesi lama dicabut. Riwayat belajar tetap ada.
+5. Kode kelas mudah dibaca. Kolom `room_code` menggunakan huruf K dan ID akun guru dengan minimal empat digit. ID 7 menghasilkan `K0007`. ID 12345 menghasilkan `K12345`. Kode ini pengenal publik. Pemeriksaan izin selalu memakai sesi dan relasi akun.
+6. Akun baru langsung memiliki `teacher_id`. Murid lama tanpa guru masih bisa memasukkan kode sekali. Setelah terhubung, server menolak permintaan ganti kelas melalui formulir itu. Kolom UUID lama, bila ada, tidak dipakai lagi.
+7. Halaman login tidak meminta pilihan peran. `authenticate` memeriksa kredensial, lalu `session` membaca peran yang tersimpan. Guru yang mengakses `/murid` diarahkan kembali ke panel guru. Murid yang mencoba `/?view=settings` atau `/?view=results` tetap diarahkan ke panel murid. Pemeriksaan yang sama diterapkan pada operasi server.
+
+## Pengaturan > Pohon keputusan
+
+Menu ini berada di **Pengaturan** pada panel guru. Nama komponen di kode adalah `treePanel` dalam [src/studio.ts](src/studio.ts). Menu ini memperlihatkan prioritas pemeriksaan submateri dan menyimpan tiga tujuan untuk asesmen awal. Urutan soal adalah struktur pohonnya. Guru tidak perlu menyusun objek pohon dengan tangan.
+
+### Istilah yang dibedakan dalam kode
+
+| Istilah | Representasi | Makna |
+| --- | --- | --- |
+| Modul | `Lesson` | Satu unit materi, bacaan dan kumpulan soal |
+| Submateri | `Question.topic` | Kompetensi yang diuji oleh satu soal |
+| Simpul | Satu soal pada urutan bank | Pertanyaan keputusan apakah kredit soal sama dengan 1 |
+| Cabang benar | Lanjut ke soal berikutnya | Prasyarat saat ini sudah dipenuhi |
+| Cabang belum benar | Berhenti pada soal ini | Pilih fokus dan bacaan untuk ditinjau |
+| Jalur | `decision.details` | Teks berurutan, dipisahkan karakter baris baru |
+| Kategori | `decision.label.target` | Salah satu dari `remedial`, `practice`, `advanced` |
+| Fokus | `decision.focus` | Submateri pertama yang perlu dipelajari atau belum diuji |
+| Bacaan | `decision.reading` | Teks untuk membantu murid memahami fokus |
+| Tujuan | `suggestion.moduleId` | ID modul yang dapat dibuka murid |
+| Nilai | `result.score` | Persentase poin dari seluruh soal yang disajikan |
+
+Pohon ini deterministik untuk bank soal, pilihan soal dan kredit yang sama. Cabang benar menuju simpul berikutnya, cabang salah menuju hasil. Keputusan tidak memakai data latih, probabilitas, riwayat nilai, peringkat kelas, atau parameter model impor.
+
+### Langkah konfigurasi guru
+
+1. Buka **Pengaturan > Materi**. Periksa urutan modul. Untuk modul biasa, urutan ini menentukan tujuan ketika semua soal benar. Setiap modul memiliki ID tetap walaupun judulnya berubah.
+2. Buka **Bank soal**. Pilih modul. Tambahkan atau sunting pertanyaan, kunci, bobot dan pembahasan.
+3. Isi **Judul submateri** dengan kompetensi spesifik, misalnya `Membaca status Apache`. Gunakan maksimal 140 karakter. Dua soal dengan judul sama tetap diperiksa sebagai dua simpul berbeda karena ID soal menjadi kunci.
+4. Isi **Bacaan jika jawaban belum tepat** dengan penjelasan atau latihan singkat, maksimal 5.000 karakter. Bidang ini menentukan teks rekomendasi. Bidang **Pembahasan** menjelaskan jawaban saat ulasan soal diaktifkan. Keduanya dapat berbeda.
+5. Pindahkan prasyarat paling mendasar ke atas menggunakan **Naikkan soal** dan **Turunkan soal**. Urutan di layar guru tetap dipakai meskipun urutan tampil di perangkat murid diacak.
+6. Buka **Penilaian**. Gunakan batas soal 0 bila setiap simpul harus diuji. Pengaturan batas tuntas memengaruhi status nilai. Pengaturan kredit parsial dapat memengaruhi apakah jawaban memperoleh kredit penuh.
+7. Buka **Pohon keputusan**, perluas judul modul, dan cocokkan daftar berurutan dengan prioritas yang direncanakan. Untuk mengubah isi simpul, kembali ke **Bank soal**.
+8. Pilih tujuan **Penguatan**, **Praktik**, dan **Tantangan**, lalu klik **Simpan tujuan**. Tunggu status **Tersimpan**. Jika kelas dibuka pada dua tab, perubahan dengan revisi lama ditolak agar salinan lama tidak menimpa perubahan baru.
+9. Uji dengan akun murid terpisah. Guru tidak dapat mengerjakan soal menggunakan sesi guru. Setelah murid mengirim, buka **Hasil Belajar** dan perluas salah satu evaluasi.
+
+### Bentuk konfigurasi dan lokasi data
+
+`workspaces.data` berupa JSONB. Di dalamnya, `config.course.lessons` menyimpan modul, `config.policy` menyimpan kebijakan nilai dan `config.setup.routes` menyimpan tujuan. Berikut potongan konfigurasi bawaan.
+
+```json
+{
+  "mode": "rules",
+  "custom": null,
+  "routes": {
+    "remedial": "konsep-web",
+    "practice": "praktik-apache",
+    "advanced": "multi-domain"
+  }
+}
+```
+
+`rulesOnly` mempertahankan pemetaan tujuan dan mengabaikan pengaturan prediksi lama. `readForm` membaca nilai elemen select sebagai ID modul. `checkConfig` memeriksa bahwa ID tujuan ditemukan dan tujuan praktik memiliki soal. Untuk menghapus modul yang masih menjadi tujuan, alihkan pemetaan dahulu. String kosong berarti navigasi relatif. Mengganti judul modul tidak memutus pemetaan selama ID tetap sama.
+
+### Dari klik murid sampai hasil tersimpan
+
+| Tahap | Fungsi dan berkas | Perubahan data |
+| --- | --- | --- |
+| 1 | [classroom](lib/classroom.ts) | Periksa sesi murid, baca `teacher_id`, muat konfigurasi guru dan hitung sidik konfigurasi |
+| 2 | [begin](app/murid/actions.ts) | Cocokkan pemilik kelas dan ID modul. Tolak modul tanpa soal |
+| 3 | [prepare](src/quiz.ts) | Salin soal, acak bila aktif, potong sesuai batas jumlah, lalu acak opsi bila diminta |
+| 4 | [begin](app/murid/actions.ts) | Simpan pertanyaan dan sidik konfigurasi dalam percobaan terbuka. Memulai ulang modul mengganti percobaan yang belum dikirim |
+| 5 | [Halaman murid](app/murid/page.tsx) | Server merender pertanyaan. Nama masukan memakai pola `q-<id>`. Browser mengirim ID sesi dan jawaban |
+| 6 | [finish](app/murid/actions.ts) | Periksa ID percobaan, murid, pemilik, status terbuka dan sidik konfigurasi. Validasi setiap jawaban |
+| 7 | [submit](src/state.ts) | Panggil `grade`, kemudian `topicDecision`, lalu `recommend` |
+| 8 | [finish](app/murid/actions.ts) | Bentuk laporan, isi waktu pengiriman, kosongkan salinan pertanyaan, tutup percobaan |
+| 9 | [Hasil murid](app/murid/page.tsx) | Tampilkan skor, jalur, fokus, alasan, tautan materi dan ulasan bila diaktifkan |
+| 10 | [Hasil guru](app/teacher.tsx) | Kelompokkan laporan menurut akun murid dan tampilkan evaluasi terbaru dahulu per murid |
+
+Kunci dan kredit dihitung di server. Mengubah nilai HTML atau mengirim angka skor dari browser tidak mengubah hasil `grade`. Jika guru mengubah konfigurasi setelah murid mulai, sidik konfigurasi berbeda. Murid harus membuka kembali evaluasi. Jawaban yang belum dikirim belum menjadi hasil belajar.
+
+### Menghitung kredit dan nilai
+
+Untuk setiap baris soal, [src/quiz.ts](src/quiz.ts) memeriksa bentuk jawaban sebelum menghitung kredit.
+
+| Jenis | Syarat kredit penuh |
+| --- | --- |
+| Pilihan tunggal | Tepat satu opsi sesuai kunci |
+| Pilihan jamak | Semua kunci dipilih dan tidak ada pilihan keliru |
+| Teks | Cocok dengan salah satu kunci setelah normalisasi. Mode persis mempertahankan kapitalisasi dan spasi internal |
+| Angka | Sama dengan kunci atau berada dalam toleransi absolut. Pemisah desimal dapat berupa titik atau koma |
+
+Pada pilihan jamak dengan nilai parsial, kredit adalah nilai terbesar antara 0 dan `(jumlah pilihan benar - jumlah pilihan salah) / jumlah kunci`. Tanpa nilai parsial, hanya jawaban penuh yang memperoleh 1. Bobot efektif adalah 1 bila semua soal setara, atau bobot masing-masing pada mode berbobot.
+
+```text
+poin = bobot × kredit                         jika kredit positif
+poin = bobot × (-penalti / 100)               jika kredit nol
+nilai = pembulatan(maks(0, jumlah poin / jumlah bobot × 100))
+tuntas = nilai >= batas tuntas
+```
+
+Penalti diterapkan sebelum pembulatan. `correct` menghitung soal dengan kredit tepat 1. Pohon menguji kredit per soal sebelum pembulatan. Kredit 0,5 masih menghentikan jalur meskipun skor akhir melampaui batas tuntas. Kolom lama `low` dan `high` dipertahankan demi kompatibilitas cadangan. Keduanya tidak menentukan cabang.
+
+### Urutan keputusan secara rinci
+
+[topicDecision](src/topic-tree.ts) membuat peta dari ID soal ke kredit berdasarkan hasil penilaian. Setelah itu fungsi mengunjungi `lesson.questions` sesuai urutan bank guru. Setiap ID yang tidak ada di peta dilewati. Untuk soal yang disajikan, fungsi menambahkan satu baris ke jalur. Saat menemukan kredit kurang dari 1, fungsi menyimpan soal itu sebagai `missed` dan menghentikan penelusuran. Seluruh jawaban tetap masuk perhitungan skor.
+
+```mermaid
+flowchart TD
+  A[Periksa soal berikut dalam bank] --> B{Soal diujikan?}
+  B -->|Tidak| F{Masih ada soal?}
+  B -->|Ya| C{Kredit penuh?}
+  C -->|Ya| F
+  C -->|Tidak| D{Diagnostik d4 dan d1 d2 d3 benar?}
+  D -->|Ya| P[Praktik Apache]
+  D -->|Tidak| R[Penguatan submateri]
+  F -->|Ya| A
+  F -->|Tidak| G{Semua soal bank diujikan?}
+  G -->|Ya| H[Tantangan atau modul berikut]
+  G -->|Tidak| I[Tinjau submateri yang belum diuji]
+```
+
+| Kondisi | Kategori | Fokus dan tujuan |
+| --- | --- | --- |
+| Kesalahan pertama pada `d4` di `diagnostik` dan kredit `d1`, `d2`, `d3` masing-masing 1 | `practice` | Fokus d4. Gunakan tujuan praktik |
+| Kesalahan pertama lainnya di diagnostik | `remedial` | Fokus soal tersebut. Gunakan tujuan penguatan |
+| Ada kesalahan di modul biasa | `remedial` | Tinjau submateri pertama yang belum benar di modul yang sama |
+| Semua soal yang tampil benar, ada soal bank yang tidak tampil | `practice`, `incomplete=true` | Fokus soal pertama yang belum diuji. Tetap pada modul saat ini |
+| Seluruh soal bank benar di diagnostik | `advanced` | Gunakan tujuan tantangan |
+| Seluruh soal bank benar di modul biasa | `advanced` | Buka modul sesudahnya. Jika sudah terakhir, ulangi praktik dengan skenario lain |
+
+Aturan khusus d4 memeriksa ID, termasuk tiga kredit yang diperlukan. Bila d1, d2 atau d3 tidak diujikan, syarat praktik khusus tidak terpenuhi. Mengubah isi d4 tanpa mengganti ID tetap memicu aturan yang sama. Jika membuat asesmen lain, gunakan modul baru agar semantik khusus ini tidak ikut terpakai. Untuk mengubah syarat praktik, sunting `topicDecision` dan sesuaikan pengujian tabel keputusan.
+
+`subtopic(q)` memakai judul guru, lalu judul bawaan berdasarkan ID, lalu teks pertanyaan. `readingFor(q)` memilih bacaan guru. Untuk soal lama tanpa judul khusus, fungsi dapat memakai bacaan bawaan berdasarkan ID. Bila tidak ada bacaan, gunakan ringkasan modul. Pada sampel yang benar seluruhnya, murid mendapat petunjuk untuk memeriksa submateri yang belum diuji.
+
+[recommend](src/state.ts) menyelesaikan pemetaan ke objek modul sebenarnya. Hanya modul ber-ID `diagnostik` dengan `incomplete` bernilai salah yang menggunakan tujuan tetap. Bila pemetaan kosong, `advanced` bergerak ke modul berikutnya dan dua jalur lainnya tetap di modul yang sama. Tindakan hasil adalah `read`. Membuka hasil tidak memulai kuis baru secara otomatis.
+
+### Contoh yang dapat direproduksi
+
+Pakai sepuluh soal diagnostik bawaan, bobot sama, penalti nol, tanpa batas jumlah soal. Isi sembilan jawaban benar dan satu salah.
+
+| Murid | Soal salah | Nilai | Urutan pemeriksaan | Bacaan atau tujuan |
+| --- | --- | --- | --- | --- |
+| Sari | d2 | 90 | d1 benar, d2 berhenti | Menyunting konfigurasi dengan nano, lalu penguatan |
+| Dimas | d4 | 90 | d1 sampai d3 benar, d4 berhenti | Layanan Apache, lalu praktik |
+| Rani | d7 | 90 | d1 sampai d6 benar, d7 berhenti | Port HTTP, lalu penguatan |
+| Bayu | Tidak ada | 100 | Seluruh simpul benar | Tantangan multi-domain |
+
+Jika Sari salah pada d2 dan d7, nilainya 80. Fokus tetap d2. Setelah Sari menguasai d2 dan mengulang, d7 dapat muncul sebagai fokus berikutnya. Jika batas sesi 3 dan pengacakan mati, tiga jawaban benar menghasilkan nilai 100 untuk sampel. Cabang `incomplete` memilih d4 dan menahan murid di modul itu. Gunakan batas 0 untuk menghindari sampel yang sama terus berulang.
+
+## Kontrak laporan dan Hasil Belajar
+
+`student_attempts` memisahkan hasil evaluasi dari pengaturan guru. Setiap pengiriman menyimpan salinan hasil saat itu. Bila guru mengganti judul submateri atau rute, riwayat yang sudah dikirim tetap menjelaskan keputusan lama. Tautan murid hanya muncul bila modul tujuan masih tersedia.
+
+| Kolom | Penggunaan |
+| --- | --- |
+| `id` | UUID percobaan, berbeda dari kode kelas yang terlihat di panel |
+| `student_id` | Referensi akun yang mengerjakan |
+| `owner_id` | ID guru pemilik kelas saat soal dimulai. Untuk murid lama tanpa kelas dapat berisi ID murid sendiri |
+| `module_id` | ID modul yang diuji, bukan tujuan rekomendasi |
+| `fingerprint` | Sidik konfigurasi selama pengerjaan |
+| `questions` | Pertanyaan sesi selama terbuka. Dikosongkan saat hasil disimpan |
+| `submitted_at` | Waktu PostgreSQL saat jawaban diterima. Nilai kosong berarti belum dikirim |
+| `report` | Dokumen JSONB hasil evaluasi, termasuk jalur, kategori, fokus dan tujuan |
+
+Contoh potongan laporan Sari setelah menjawab d2 dengan keliru. Beberapa properti teknis dan ulasan dihilangkan agar hubungan antarbidang terlihat jelas.
+
+```json
+{
+  "title": "Asesmen awal Web Server",
+  "score": 90,
+  "total": 10,
+  "correct": 9,
+  "decision": {
+    "details": "Instalasi paket Debian dijawab benar.\nMenyunting konfigurasi dengan nano perlu ditinjau.",
+    "focus": "Menyunting konfigurasi dengan nano",
+    "incomplete": false,
+    "label": {
+      "value": "remedial",
+      "target": "remedial",
+      "title": "Pelajari Menyunting konfigurasi dengan nano"
+    }
+  },
+  "suggestion": {
+    "action": "read",
+    "moduleId": "konsep-web",
+    "title": "Penguatan konsep web server"
+  }
+}
+```
+
+Daftar **Murid** menampilkan semua akun dalam kelas. **Hasil Belajar** hanya menampilkan akun yang memiliki setidaknya satu pengiriman. Dua percobaan dari satu murid menghasilkan dua rincian di bawah satu nama. Guru melihat waktu dalam WITA, jumlah jawaban benar penuh, nilai, jalur pemeriksaan, bacaan dan tujuan. Kueri guru tidak mengambil `review`. Murid melihat maksimal 50 hasil terakhir di kelas aktif. Ulasan per soal disimpan bila `policy.review` aktif.
+
+Untuk memeriksa laporan menggunakan `psql`, isi variabel `guru` dengan nama pengguna guru yang berwenang. Jangan bagikan hasil kueri yang memuat identitas murid.
+
+```sql
+\set guru 'ramdan'
+SELECT s.username AS murid,
+       t.module_id AS modul_asal,
+       t.submitted_at AT TIME ZONE 'Asia/Makassar' AS waktu_wita,
+       t.report->>'score' AS nilai,
+       t.report #>> '{decision,label,target}' AS kategori,
+       t.report #>> '{decision,details}' AS langkah,
+       t.report #>> '{decision,focus}' AS fokus,
+       t.report #>> '{suggestion,moduleId}' AS tujuan
+FROM student_attempts AS t
+JOIN accounts AS g ON g.id = t.owner_id
+JOIN accounts AS s ON s.id = t.student_id AND s.teacher_id = g.id
+WHERE g.username = :'guru'
+  AND g.role = 'teacher'
+  AND s.role = 'student'
+  AND t.submitted_at IS NOT NULL
+ORDER BY s.username, t.submitted_at DESC;
+```
+
+`focus` kosong sah ketika seluruh bank terjawab benar. Untuk kasus itu, baca `suggestion.title`. Saat menambah ekspor hasil, gunakan filter pemilik dan peran yang sama dengan kueri di atas. Ambil ID guru dari sesi server. Jangan memakai kode kelas sebagai bukti izin.
+
+## Bank soal dan migrasi
+
+| ID modul | ID lama | ID tambahan | Jumlah bawaan |
+| --- | --- | --- | ---: |
+| `diagnostik` | d1 sampai d4 | d5 sampai d10 | 10 |
+| `konsep-web` | c1 sampai c3 | c4 sampai c10 | 10 |
+| `praktik-apache` | a1 sampai a4 | a5 sampai a10 | 10 |
+| `multi-domain` | m1 sampai m6 | m7 sampai m10 | 10 |
+
+[Bank awal](src/course.ts) memuat 17 soal. [Tambahan](src/extra-questions.ts) memuat 23 soal. Setiap pemanggilan `item` menerima ID, judul submateri, pertanyaan, pilihan, indeks jawaban benar mulai dari nol, pembahasan, dan bacaan. Fungsi mengubah indeks menjadi nilai opsi sebelum pengacakan. Jika mengurutkan opsi di kode, periksa kembali indeks kunci.
+
+`expand` menambah soal pada modul bawaan yang cocok, mempertahankan soal lama, melewati benturan ID atau teks pertanyaan, dan menghormati batas 200 soal per modul. Kursus dengan `bankVersion: 2` tidak ditambah lagi. Perluasan kelas lama berlangsung saat konfigurasi dibaca dan masuk ke JSONB pada penyimpanan pengaturan berikutnya. Guru dapat mengurangi atau menambah soal sesuai kebutuhan. Modul buatan guru tidak diisi otomatis.
+
+Bila menambahkan soal bawaan pada rilis berikutnya, buat langkah migrasi versi baru dan uji kelas lama, kelas yang pernah disunting, serta kelas yang sudah memakai versi terbaru. Hindari mengisi ulang semua soal lama karena guru mungkin sudah menghapus sebagian. Pertahankan ID soal yang maknanya sama. Untuk perubahan kompetensi, pertimbangkan ID baru dan periksa aturan yang merujuk ID tetap.
+
+## Batas penyimpanan dan pencadangan
+
+- `save` memeriksa sesi, ID akun guru, revisi dan validitas data. Batas dokumen pengaturan adalah 4.000.000 byte. Perubahan lokal dikirim berurutan oleh [app/workspace.tsx](app/workspace.tsx).
+- Bila status penyimpanan gagal, jangan langsung menutup tab. Ekspor cadangan melalui **Pengaturan > Data & tema**, muat ulang, lalu bandingkan dengan versi tersimpan.
+- Ekspor kelas berisi pengaturan termasuk kunci jawaban. Bagikan hanya kepada pengelola. Murid yang sudah ditautkan otomatis membaca kelas gurunya.
+- Ekspor pengaturan tidak mencadangkan seluruh akun dan hasil murid. Gunakan pencadangan PostgreSQL untuk pemulihan menyeluruh. Uji pemulihan di basis data terpisah sebelum melakukan pembaruan produksi.
+- Sesi login berlaku 14 hari. Setelah 12 percobaan login dalam jendela 10 menit untuk satu nama pengguna, percobaan berikutnya ditolak sampai jendela berakhir. Login berhasil menghapus penghitung.
+
+## Cara menguji perubahan
+
+Jalankan dari direktori utama. Pakai PostgreSQL khusus pengujian karena pengujian browser benar-benar membuat akun dan laporan.
+
+```sh
+npm ci
+npm run db:init
 npm test
 npm run check
 npm run build
 npm start
 ```
 
-Di terminal kedua, gunakan basis data pengujian pada server yang sedang berjalan. Pengujian browser membuat akun baru.
+Di terminal kedua dengan konfigurasi database yang sama, jalankan langkah berikut.
 
 ```sh
 npx playwright install --with-deps chromium webkit
 npm run test:ui
 ```
 
-[GitHub Actions](https://github.com/ramdanolii14/raisa-kecerdasan-buatan-web-rework/actions) menjalankan pengujian pada PostgreSQL sementara. Artefak hasil-uji memuat tangkapan layar dan daftar versi dependensi yang terpasang.
+| Berkas uji | Hal yang diperiksa |
+| --- | --- |
+| [tests/topic-tree.test.mjs](tests/topic-tree.test.mjs) | Seluruh 1.024 kombinasi benar atau salah untuk sepuluh soal diagnostik. Urutan penyajian dibalik untuk menguji prioritas bank. Juga memeriksa sampel, tujuan khusus, dan migrasi |
+| [tests/model.test.mjs](tests/model.test.mjs) | Setiap soal menjadi kesalahan pertama, bacaan khusus guru, tujuan tidak valid dan validasi nilai cadangan |
+| [tests/quiz.test.mjs](tests/quiz.test.mjs) | Kredit parsial, bobot, toleransi angka, penalti, pengacakan |
+| [tests/storage.test.mjs](tests/storage.test.mjs) | Migrasi kelas lama |
+| [tests/ui.mjs](tests/ui.mjs) | Pembuatan akun, pembatasan panel, pergantian kata sandi, editor, pengiriman sepuluh jawaban dan hasil pada dua peran |
+
+[GitHub Actions](.github/workflows/web.yml) menyiapkan PostgreSQL lokal sementara, menjalankan pengujian, membangun Next.js dan menguji Chromium serta WebKit. Artefak `hasil-uji` menyimpan tangkapan layar dan versi dependensi.
+
+### Menelusuri kesalahan
+
+| Gejala | Pemeriksaan pertama | Tindakan |
+| --- | --- | --- |
+| Role PostgreSQL tidak ditemukan | Nama dalam DATABASE_URL | Buat role dan database sekali atau gunakan koneksi yang benar |
+| Kolom room_code atau temporary tidak ditemukan | Basis data yang dipakai server | Jalankan db:init pada database yang sama, lalu mulai ulang server |
+| Tidak ada pilihan peran di login | Akun dalam tabel accounts | Gunakan perintah pembuatan guru untuk guru baru, atau minta akun murid ke guru |
+| Murid tidak muncul di Hasil Belajar | teacher_id, owner_id dan submitted_at | Periksa apakah murid mengirim jawaban di kelas aktif. Draf belum dihitung |
+| Murid bernilai 100 belum naik modul | Jumlah soal tampil dibanding ukuran bank | Periksa limit dan decision.incomplete |
+| Tujuan yang dipilih guru tidak dipakai | ID modul asal dan kategori | Tujuan tetap berlaku untuk diagnostik. Modul lain memakai urutan relatif |
+| Fokus berbeda dari kesalahan pertama di layar | Urutan bank dan shuffle | Telusuri ID soal menurut urutan di Bank soal |
+| Hasil lama tidak berubah setelah menyunting tujuan | Waktu pengiriman | Buat percobaan baru. Laporan lama menyimpan keputusan saat dikirim |
+| Soal berubah ketika murid mengirim | Fingerprint kelas | Selesaikan penyuntingan sebelum sesi berikutnya dan minta murid membuka kembali evaluasi |
 
 Ikon mengikuti [lisensi Lucide](assets/LICENSE-Lucide.txt).
