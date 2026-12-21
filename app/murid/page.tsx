@@ -73,6 +73,7 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
           <h2>{report.decision.focus??report.suggestion?.title}</h2>
           <p className="lines">{report.suggestion?.reason}</p>
           {target&&<a href={'/murid?lesson='+target.id}>Buka {target.title}</a>}</section>
+        <p><a href="/murid/analisis" className="row"><Network size={17}/>Lihat prioritas belajar semua modul</a></p>
         {report.review.length>0&&<section className="panel pad"><h2>Pembahasan</h2>{report.review.map((item:Review,i:number)=>
           <details key={i}><summary>{item.prompt}</summary><p>Jawabanmu: {item.answer.join(', ')}</p><b>{item.credit===1?'Benar':item.credit>0?'Sebagian benar':'Salah'}</b>
           {item.feedback&&<p className="lines">{item.feedback}</p>}

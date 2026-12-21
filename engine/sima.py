@@ -147,10 +147,52 @@ def evaluate(lesson, modules, routes, questions, answers, policy, attempt=1):
             q, credit = row["q"], row["credit"]
             review.append(dict(prompt=q["prompt"], answer=row["answer"], credit=credit,
                                feedback=feedback(q, credit), explanation=q["explanation"]))
-    return dict(title=lesson["title"], decision=decision, suggestion=suggestion, review=review,
+    # Preserve teacher order independently of the shuffled quiz and early tree exit.
+    credits = {row["q"]["id"]: row["credit"] for row in result["rows"]}
+    gaps = [dict(topic=q["topic"], credit=credits[q["id"]]) for q in lesson["questions"]
+            if credits.get(q["id"], 1) < 1] if policy["review"] else []
+    return dict(title=lesson["title"], gaps=gaps, decision=decision, suggestion=suggestion, review=review,
                 engine="python-v2", passMark=policy["pass"], prediction=prediction, attempt=attempt,
                 **quiz_status(prediction, attempt),
                 **{key: value for key, value in result.items() if key != "rows"})
+
+
+def study_plan(modules, reports):
+    items = []
+    for index, module in enumerate(modules):
+        record = reports.get(module["id"])
+        item = dict(moduleId=module["id"], title=module["title"], number=index + 1, score=None,
+                    prediction=None, gaps=[], priority=None)
+        items.append(item)
+        if not record:
+            continue
+        r = record["report"]
+        prediction = r.get("prediction")
+        if not prediction:
+            if __package__:
+                from .model_ai import predict
+            else:
+                from model_ai import predict
+            prediction = predict(r["score"], r["correct"])
+        decision = r.get("decision") or {}
+        gaps = r.get("gaps") or []
+        if not gaps:
+            gaps = [dict(topic=s["topic"], credit=s["credit"])
+                    for s in decision.get("steps", []) if s["credit"] < 1]
+        if not gaps and decision.get("focus") and not decision.get("incomplete") and r["correct"] < r["total"]:
+            gaps = [dict(topic=decision["focus"], credit=None)]
+        item.update(resultId=record["id"], score=r["score"], prediction=prediction,
+                    correct=r["correct"], total=r["total"], gaps=gaps,
+                    reading=decision.get("reading"), exhausted=r.get("exhausted", False),
+                    pending=decision.get("focus") if decision.get("incomplete") else None)
+    completed = [i for i in items if i["score"] is not None]
+    levels = {"Rendah": 0, "Sedang": 1, "Tinggi": 2}
+    priorities = sorted((i for i in completed if i["correct"] < i["total"]),
+                        key=lambda i: (levels[i["prediction"]], i["score"], i["number"]))
+    for rank, item in enumerate(priorities, 1):
+        item["priority"] = rank
+    return dict(items=items, completed=len(completed), high=sum(i["prediction"] == "Tinggi" for i in completed),
+                average=round(sum(i["score"] for i in completed) / len(completed), 2) if completed else None)
 
 
 def verify(history):
@@ -182,7 +224,7 @@ def participation(attempts):
 if __name__ == "__main__":
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    operations = dict(quiz_status=quiz_status, prepare=prepare, evaluate=evaluate, verify=verify,
+    operations = dict(study_plan=study_plan, quiz_status=quiz_status, prepare=prepare, evaluate=evaluate, verify=verify,
                       progress=progress, participation=participation)
     request = json.load(sys.stdin)
     output = operations[request["operation"]](**request["data"])

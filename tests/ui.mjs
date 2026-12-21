@@ -154,6 +154,13 @@ async function scenario(engine,width,height) {
       await page.getByText(high?/Evaluasi selesai/:/Tiga percobaan sudah digunakan/).waitFor()
       assert.equal(await page.getByRole('button',{name:'Kerjakan soal'}).count(),0)
     }
+    const analysis=page.getByRole('link',{name:'Analisis',exact:true})
+    await analysis.click()
+    await el('.analysis-chart canvas').waitFor()
+    assert.equal(await el('.analysis-modules li').count(),4)
+    assert.equal(await el('.study-priorities article').count(),high?0:1)
+    if(!high)assert.equal(await el('.study-priorities h3').innerText(),'Menyunting konfigurasi dengan nano')
+    await shot('analisis')
     await page.getByRole('link',{name:'Riwayat',exact:true}).click()
     await click('Reset progres')
     const confirm=page.getByRole('button',{name:'Konfirmasi reset'})
@@ -166,9 +173,32 @@ async function scenario(engine,width,height) {
     await el('[name=confirmation]').fill('RESET')
     await confirm.click()
     await page.getByText('Belum ada hasil',{exact:true}).waitFor()
+    await analysis.click()
+    await page.getByText('Belum ada hasil evaluasi').waitFor()
+    assert.equal(await el('.analysis-chart').count(),0)
     await page.goto(resultUrl)
     assert.equal(await el('.branch-path').count(),0)
     await page.getByText('0 dari 4 modul sudah dikerjakan').waitFor()
+    if(engine.name()==='chromium'){
+      for(const [index,l] of initial.config.course.lessons.entries()){
+        await page.goto('http://localhost:3000/murid?lesson='+l.id)
+        await click('Kerjakan soal')
+        for(const [i,q] of l.questions.entries()){
+          const right=i<[9,6,3,10][index]
+          const input=el('[name=q-'+q.id+']')
+          if(q.kind==='text')await input.fill(right?q.keys[0]:'salah')
+          else await input.nth(q.options.findIndex(o=>q.keys.includes(o)===right)).check()
+        }
+        await click('Kirim jawaban')
+        await page.getByText('Jalur pohon keputusan').waitFor()
+      }
+      await analysis.click()
+      await el('.study-priorities article').first().waitFor()
+      assert.equal(await el('.study-priorities article').count(),3)
+      assert.match(await el('.study-priorities article').first().innerText(),/Modul 3/)
+      await page.waitForFunction(()=>document.querySelector('canvas')?.width>0 && !!document.querySelector('canvas')?.style.height)
+      await shot('analisis-lengkap')
+    }
     await click('Keluar')
     await el('[name=password]').waitFor()
     await login(teacher,password)

@@ -57,3 +57,13 @@ export function progress(available:string[],submitted:string[]){
 export function participation(attempts:number[]){
   return run<{total:number,completed:number,pending:number}>('participation',{attempts})
 }
+
+export type ModuleAnalysis={
+  moduleId:string,title:string,number:number,score:number|null,prediction:Report['prediction']|null,
+  resultId?:string,correct?:number,total?:number,priority:number|null,reading?:string,pending?:string,
+  exhausted?:boolean,gaps:{topic:string,credit:number|null}[]
+}
+
+export function studyPlan(modules:{id:string,title:string}[],reports:Record<string,unknown>){
+  return run<{items:ModuleAnalysis[],completed:number,high:number,average:number|null}>('study_plan',{modules,reports})
+}

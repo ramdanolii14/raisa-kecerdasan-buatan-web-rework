@@ -133,3 +133,35 @@ class TestAbility(unittest.TestCase):
         self.assertTrue(report["canContinue"])
         self.assertFalse(report["exhausted"])
         self.assertEqual(report["decision"]["steps"][0]["id"], "d1")
+
+
+class TestStudyPlan(unittest.TestCase):
+    def test_latest_modules_sorted_by_need(self):
+        from engine.sima import study_plan
+        reports = {}
+        for module, correct in zip(modules, [10, 6, 3, 3]):
+            questions = module["questions"]
+            answers = {q["id"]: answer(q, i < correct) for i, q in enumerate(questions)}
+            report = evaluate(module, modules, routes, questions[::-1], answers, policy)
+            reports[module["id"]] = dict(id="test", report=report)
+        plan = study_plan(modules, reports)
+        self.assertEqual(plan["average"], 55)
+        self.assertEqual(plan["high"], 1)
+        self.assertEqual([i["priority"] for i in plan["items"]], [None, 3, 1, 2])
+        self.assertEqual(len(plan["items"][2]["gaps"]), 7)
+        self.assertEqual(plan["items"][2]["gaps"][0]["topic"], modules[2]["questions"][3]["topic"])
+
+    def test_zero_is_not_missing_and_legacy_uses_first_gap(self):
+        from engine.sima import study_plan
+        self.assertIsNone(study_plan(modules, {})["average"])
+        questions = lesson["questions"]
+        answers = {q["id"]: answer(q, False) for q in questions}
+        report = evaluate(lesson, modules, routes, questions, answers, dict(policy, review=False))
+        self.assertEqual(report["gaps"], [])
+        del report["prediction"], report["gaps"]
+        plan = study_plan(modules, {lesson["id"]: dict(id="legacy", report=report)})
+        self.assertEqual(plan["completed"], 1)
+        self.assertEqual(plan["average"], 0)
+        self.assertEqual(plan["items"][0]["prediction"], "Rendah")
+        self.assertEqual(len(plan["items"][0]["gaps"]), 1)
+        self.assertIsNone(plan["items"][1]["score"])

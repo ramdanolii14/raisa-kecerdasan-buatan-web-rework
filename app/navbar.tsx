@@ -6,7 +6,7 @@ const teacherLinks=[
   ['Murid','/',Users],['Hasil Belajar','/?view=results',ChartNoAxesColumn],['Pengaturan','/?view=settings',Settings]
 ] as const
 const studentLinks=[
-  ['Materi','/murid',BookOpen],['Riwayat','/murid?view=history',History]
+  ['Materi','/murid',BookOpen],['Analisis','/murid/analisis',ChartNoAxesColumn],['Riwayat','/murid?view=history',History]
 ] as const
 
 export default function Navbar({role,name,active}:Props){

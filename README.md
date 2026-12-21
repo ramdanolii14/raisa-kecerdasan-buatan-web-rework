@@ -293,6 +293,16 @@ Pakai sepuluh soal diagnostik bawaan, bobot sama, penalti nol, tanpa batas jumla
 
 Jika Sari salah pada d2 dan d7, nilainya 80. Fokus tetap d2. Setelah Sari menguasai d2 dan mengulang, d7 dapat muncul sebagai fokus berikutnya. Jika batas sesi 3 dan pengacakan mati, tiga jawaban benar menghasilkan nilai 100 untuk sampel. Cabang `incomplete` memilih d4 dan menahan murid di modul itu. Gunakan batas 0 untuk menghindari sampel yang sama terus berulang.
 
+## Analisis belajar murid
+
+Menu **Analisis** membuka [halaman khusus murid](app/murid/analisis/page.tsx) di `/murid/analisis`. Halaman memanggil `classroom()` untuk memeriksa peran dan mengambil kelas dari sesi. PostgreSQL memilih satu pengiriman terbaru per modul aktif berdasarkan `submitted_at`, lalu ID untuk memecah seri. Kueri membatasi data ke murid dan pemilik kelas tersebut. Draf, arsip setelah reset, serta modul tanpa kuis tidak masuk analisis.
+
+[Chart.js](app/murid/analisis/chart.tsx) menggambar nilai pada skala 0 sampai 100. Daftar teks menampilkan nama modul, prediksi, skor, dan jumlah benar penuh. Klik nama modul untuk membuka laporan. Rata-rata memberi bobot sama pada setiap modul yang telah dikerjakan. Nilai nol dihitung, modul kosong dikecualikan.
+
+Fungsi `study_plan` dalam [engine/sima.py](engine/sima.py) menggunakan prediksi tersimpan. Jika laporan lama belum memuat kategori, fungsi memanggil model dengan skor dan jumlah benar penuh tanpa mengubah riwayat. Model memberi kategori per kuis. Pengurutan merupakan aturan aplikasi. Modul dengan jawaban belum benar penuh diurutkan menurut kategori Rendah, Sedang, Tinggi, kemudian skor terendah dan urutan modul guru. Misalnya, pada nilai 90, 60, 30 dan 100 dengan sepuluh soal setara, prioritasnya modul 3, 2 dan 1.
+
+Jika pembahasan aktif, laporan baru menyimpan `gaps` berisi judul submateri dan kredit jawaban yang belum penuh menurut urutan bank guru. Rekomendasi pertama memakai bacaan dari jalur pohon. Saat pembahasan dimatikan atau laporan lama belum memuat `gaps`, analisis memakai fokus yang sudah tersedia di jalur keputusan. Daftar tidak mencoba menebak jawaban yang hilang. Modul dengan seluruh sampel benar dan soal yang belum diujikan diberi keterangan terpisah.
+
 ## Navigasi dan reset progres
 
 [Navbar](app/navbar.tsx) menyediakan navigasi atas sesuai peran, dengan ikon Lucide React. Guru dapat mencari nama dan akun di daftar murid. Indikator pengerjaan menghitung murid yang pernah mengirim evaluasi. Di Pengaturan > Pohon keputusan, pilih modul dan nomor untuk membaca pertanyaan, umpan balik, serta tujuan pada kedua cabang. Ilustrasi ini memakai seluruh bank dan tujuan terakhir yang tersimpan.
