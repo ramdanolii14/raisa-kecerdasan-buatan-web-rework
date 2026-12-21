@@ -1,38 +1,67 @@
-import type { Decision, Route } from './model.ts'
-import type { grade } from './quiz.ts'
+import type {Lesson} from './course.ts'
+import type {Question,grade} from './quiz.ts'
 
-type Node = Route | Readonly<{id:string, topic:string, yes:Node, no:Node}>
-const tree:Node = {
-  id:'d1', topic:'Instalasi paket di Debian', no:'remedial',
-  yes:{
-    id:'d2', topic:'Penyuntingan berkas konfigurasi', no:'remedial',
-    yes:{
-      id:'d3', topic:'Pengujian halaman dari komputer klien', no:'remedial',
-      yes:{id:'d4', topic:'Pengenalan layanan Apache', no:'practice', yes:'advanced'}
-    }
-  }
+export const destinations=['remedial','practice','advanced'] as const
+type Route=typeof destinations[number]
+export type Setup=Readonly<{mode:'rules',custom:null,routes:Readonly<Record<Route,string>>}>
+export type Decision=Readonly<{
+  name:string, demo:boolean, error:string, details:string,
+  label:{value:string,title:string,target:Route}|null,
+  focus?:string, reading?:string, incomplete?:boolean
+}>
+
+const topics:Record<string,string>={
+  d1:'Instalasi paket Debian',d2:'Menyunting konfigurasi dengan nano',
+  d3:'Menguji halaman dari klien',d4:'Layanan Apache',
+  c1:'Fungsi web server',c2:'Peran peramban',c3:'Direktori situs',
+  a1:'Memetakan DocumentRoot',a2:'Lokasi halaman bawaan',a3:'Port VirtualHost',
+  a4:'Uji akses dari klien',m1:'IP alias',m2:'Folder tiap situs',
+  m3:'Pemisahan konten',m4:'Akses situs tanpa DNS',m5:'Uji beberapa situs',m6:'Direktif DocumentRoot'
+}
+const study:Record<string,string>={
+  d1:'Periksa daftar paket Debian, perbarui indeks, lalu bedakan perintah pemasangan paket dari perintah untuk menjalankan layanan.',
+  d2:'Buka berkas konfigurasi dengan penyunting teks di terminal. Latih cara menyimpan perubahan, menutup berkas, dan memeriksa sintaks.',
+  d3:'Pastikan klien dan server terhubung. Catat alamat server, akses halaman dari komputer klien, lalu cocokkan isi halaman dengan berkas yang disajikan.',
+  d4:'Bedakan layanan yang menerima permintaan HTTP dari basis data dan alat administrasi. Periksa status layanan web sebelum menjalankan pengujian.',
+  c1:'Ikuti perjalanan satu permintaan HTTP dari klien hingga server mengirim isi berkas sebagai respons.',
+  c2:'Bandingkan tugas aplikasi yang meminta halaman dengan tugas layanan yang menyediakan halaman.',
+  c3:'Telusuri hubungan antara alamat halaman dan direktori tempat berkas situs disimpan.',
+  a1:'Bandingkan dua konfigurasi situs yang mengarah ke direktori berbeda. Periksa berkas indeks yang tampil pada setiap alamat.',
+  a2:'Buka konfigurasi situs bawaan Apache di Debian dan temukan direktori yang dipakai saat belum ada situs tambahan.',
+  a3:'Baca bagian alamat dan port pada blok VirtualHost. Bandingkan tanda bintang dengan alamat IP tertentu.',
+  a4:'Uji akses dari komputer lain. Pastikan isi halaman sesuai dengan situs yang diaktifkan.',
+  m1:'Periksa bagaimana satu antarmuka jaringan dapat menerima lalu lintas untuk beberapa alamat IP.',
+  m2:'Cocokkan setiap blok situs dengan lokasi berkas yang akan dilayani.',
+  m3:'Buat halaman indeks yang berbeda untuk tiap situs agar kesalahan pemetaan mudah diketahui.',
+  m4:'Uji alamat jaringan setiap situs sebelum mengandalkan penerjemahan nama domain.',
+  m5:'Buat daftar alamat dan halaman yang diharapkan. Uji satu per satu dari komputer klien.',
+  m6:'Cari direktif yang menetapkan direktori dasar situs di dalam blok konfigurasi Apache.'
+}
+export function subtopic(q:Question){
+  return q.topic || (Object.hasOwn(topics,q.id)?topics[q.id]:q.prompt)
 }
 
-const titles = {
-  remedial:'Belum siap · penguatan konsep',
-  practice:'Siap · tugas praktik Apache',
-  advanced:'Menguasai · tantangan multi-domain'
-}
-
-export function topicDecision(result:ReturnType<typeof grade>):Decision|null {
-  const answers = new Map(result.rows.map(r=>[r.q.id,r.credit===1] as const))
-  // Validate the whole diagnostic before taking even an early exit.
-  if (!['d1','d2','d3','d4'].every(id=>answers.has(id))) return null
-  let node:Node = tree
-  const steps:string[] = []
-  while (typeof node !== 'string') {
-    const passed = answers.get(node.id)
-    steps.push(node.topic + (passed ? ' dijawab benar.' : ' perlu dipelajari kembali.'))
-    node = passed ? node.yes : node.no
+// Yes continues to the next prerequisite. No stops at its teaching material.
+export function topicDecision(lesson:Lesson,result:ReturnType<typeof grade>):Decision {
+  const credit=new Map(result.rows.map(r=>[r.q.id,r.credit]))
+  const steps:string[]=[]
+  let missed:Question|undefined
+  for(const q of lesson.questions){
+    if(!credit.has(q.id))continue
+    const passed=credit.get(q.id)===1
+    steps.push(subtopic(q)+(passed?' dijawab benar.':' perlu ditinjau.'))
+    if(!passed){missed=q;break}
   }
-  return {
-    name:'Pohon keputusan topik', demo:false, error:'',
-    label:{value:node,target:node,title:titles[node]},
-    details:steps.join('\n')
-  }
+  const complete=credit.size===lesson.questions.length
+  const diagnostic=lesson.id==='diagnostik'
+  const route:Route=missed
+    ? diagnostic && missed.id==='d4' && ['d1','d2','d3'].every(id=>credit.get(id)===1)?'practice':'remedial'
+    : complete?'advanced':'practice'
+  const title=missed?'Pelajari '+subtopic(missed).slice(0,140):
+    complete?'Semua prasyarat terpenuhi':'Lanjutkan pemeriksaan submateri'
+  const next=lesson.questions.find(q=>!credit.has(q.id))
+  return {name:'Pohon keputusan topik',demo:false,error:'',details:steps.join('\n'),
+    label:{value:route,title,target:route},
+    incomplete:!complete&&!missed,focus:missed?subtopic(missed):next?subtopic(next):undefined,
+    reading:missed?(missed.reading||(!missed.topic&&Object.hasOwn(study,missed.id)?study[missed.id]:lesson.summary)):next?'Sebagian soal belum diujikan. Pelajari bagian ini sebelum melanjutkan.':undefined}
 }

@@ -23,10 +23,10 @@ export async function authenticate(form:FormData){
   let id=user?.id
   if(register){
     const result=await db.query(`WITH added AS (
-      INSERT INTO accounts(username,password_hash) VALUES($1,$2)
+      INSERT INTO accounts(username,password_hash,role) VALUES($1,$2,$4)
       ON CONFLICT DO NOTHING RETURNING id)
       INSERT INTO workspaces(account_id,data) SELECT id,$3::jsonb FROM added RETURNING account_id`,
-      [username,salt+':'+key.toString('hex'),JSON.stringify(initial)])
+      [username,salt+':'+key.toString('hex'),JSON.stringify(initial),form.get('role')==='teacher'?'teacher':'student'])
     if(!result.rowCount) redirect('/?error=taken&register=1')
     id=result.rows[0].account_id
   }else if(!user||!timingSafeEqual(key,Buffer.from(user.password_hash.split(':')[1],'hex'))){
@@ -55,6 +55,6 @@ export async function save(account:string,revision:number,raw:string){
   validateState(JSON.parse(raw))
   const result=await db.query(`UPDATE workspaces w SET data=$1::jsonb,revision=revision+1,updated_at=now()
     FROM sessions s WHERE s.token_hash=$2 AND s.expires_at>now() AND w.account_id=s.account_id
-    AND w.account_id=$3 AND w.revision=$4`,[raw,digest(token),account,revision])
+    AND EXISTS (SELECT 1 FROM accounts WHERE id=w.account_id AND role='teacher') AND w.account_id=$3 AND w.revision=$4`,[raw,digest(token),account,revision])
   return result.rowCount===1
 }

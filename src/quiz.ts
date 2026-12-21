@@ -1,6 +1,8 @@
 export type Question = Readonly<{
   id: string
   kind: 'single' | 'multi' | 'text' | 'number'
+  topic?:string
+  reading?:string
   prompt: string
   options: readonly string[]
   keys: readonly string[]
@@ -67,6 +69,7 @@ const normalize = (v: string, exact: boolean) =>
   exact ? v.trim() : v.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id')
 
 export function checkQuestion(q: Question) {
+  ensure((q.topic===undefined||validText(q.topic,140))&&(q.reading===undefined||validText(q.reading,5000)),'Periksa judul dan isi submateri.')
   ensure(validId(q.id) && validText(q.prompt, 2000) && validText(q.explanation, 3000),
     'Pertanyaan dan pembahasan wajib diisi.')
   ensure(between(q.weight, 0.01, 1000) && between(q.tolerance, 0, 1e9) && typeof q.exact === 'boolean',

@@ -36,16 +36,18 @@ npm run dev
 
 Perintah db:init membuat tabel dan indeks yang belum ada. Buka [localhost:3000](http://localhost:3000), pilih **Buat akun baru**, lalu mulai asesmen.
 
-## Menggunakan Raisa
+## Panel guru dan murid
 
-1. Jawab empat pertanyaan asesmen. Pada mode aturan, pohon keputusan memeriksa instalasi paket, penyuntingan konfigurasi, pengujian dari klien, lalu pengenalan Apache. Jawaban pertama yang belum benar menentukan fokus belajar.
-2. Jika salah satu dari tiga prasyarat belum terpenuhi, buka penguatan konsep. Jika hanya pertanyaan Apache belum benar, lanjut ke praktik. Jika semuanya benar, coba tantangan multi-domain.
-3. Gunakan **Progres** untuk meninjau nilai. Tunggu status **Tersimpan** sebelum menutup halaman. Setelah masuk di perangkat lain, buka evaluasi untuk melanjutkan draf.
-4. Pengajar dapat mengubah modul, bank soal, bobot, penalti, ambang nilai, dan tujuan rekomendasi melalui **Pengaturan**. Mode demo memakai data sintetis. Lihat [format dan konversi model](docs/MODEL.md) untuk model impor.
-5. Bagikan berkas kelas melalui **Pengaturan > Data & tema**. Berkas kelas memuat kunci dan konfigurasi, tanpa riwayat. Siswa mengimpor salinan paket itu di akun masing-masing. Perubahan berikutnya perlu dibagikan ulang.
-6. Untuk pindah dari aplikasi lama, ekspor cadangan JSON lalu pilih **Pulihkan data** di web. Ekspor dulu cadangan akun saat ini karena impor mengganti isinya.
+Sesudah memperbarui proyek, jalankan `npm run db:init` untuk menambahkan kolom peran, kode kelas, dan tabel hasil. Akun lama tetap menjadi pemilik kelas dengan peran guru. Akun baru memilih peran saat mendaftar. Setiap guru hanya mengelola kelasnya sendiri.
 
-Raisa dirancang untuk latihan mandiri. Pemilik akun dapat menyunting kelas dan melihat kunci. Nilai ini tidak cocok untuk ujian terawasi. Pengajar tidak memiliki akses langsung ke akun siswa.
+1. Guru membuka **Pengaturan > Bank soal**, memilih modul dan mengedit soal. Isi judul submateri serta bacaan yang ditampilkan ketika jawaban belum tepat.
+2. Urutkan soal dari prasyarat paling dasar. Lihat urutan di **Pohon keputusan**. Atur tujuan penguatan, praktik dan tantangan untuk asesmen awal.
+3. Tunggu status **Tersimpan**, buka **Kode kelas**, lalu bagikan kode ke murid. Gunakan **Pratinjau panel murid** untuk mencoba kelas sendiri.
+4. Murid mendaftar sebagai **Murid** dan membuka `/murid`. Tempel kode guru dan pilih **Gabung kelas**. Tanpa kode tersedia materi bawaan. Satu kelas aktif tiap akun. Gabung lagi dengan kode lama untuk membuka riwayat kelas tersebut.
+5. Pilih modul, baca materi dan kerjakan soal. Server menghitung nilai dan memeriksa jawaban menurut urutan bank soal meskipun penyajian diacak. Jawaban benar penuh melanjutkan pemeriksaan. Kesalahan pertama atau nilai parsial memilih bacaan terkait. Bila semua benar, murid beralih ke modul berikutnya atau pengayaan di modul terakhir.
+6. Untuk menguji seluruh prasyarat, gunakan batas soal 0. Jika sebagian soal tidak diujikan, jawaban benar pada sampel belum berarti modul selesai. Riwayat menampilkan 50 hasil terbaru. Jawaban murid disimpan sebagai hasil setelah dikirim. Jika isi kelas berubah selama pengerjaan, buka kembali soal.
+
+Nilai dan riwayat disimpan per murid. Paket JSON dan cadangan hanya untuk pengelola karena dapat memuat kunci. Aplikasi menggunakan aturan pohon keputusan saja. Pengaturan prediksi dalam cadangan lama diabaikan.
 
 ## Penyimpanan dan operasi
 

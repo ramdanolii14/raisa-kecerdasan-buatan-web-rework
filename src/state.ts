@@ -1,11 +1,8 @@
-import { topicDecision } from './topic-tree.ts'
+import { topicDecision, destinations, type Setup, type Decision } from './topic-tree.ts'
 import { course } from './course.ts'
 import type { Course, Lesson } from './course.ts'
 import { ensure, between, unique, validId, validText, freeze, prepare, grade, checkQuestion, checkPolicy, initialPolicy, validAnswer } from './quiz.ts'
 import type { Policy, Responses, Question } from './quiz.ts'
-import { destinations, decide, features, initialSetup, checkModel } from './model.ts'
-import type { Setup, Decision } from './model.ts'
-
 export type Config = Readonly<{course:Course,policy:Policy,setup:Setup}>
 export type Draft = Readonly<{
   moduleId:string, questions:readonly Question[], responses:Responses, index:number
@@ -19,7 +16,7 @@ export type State = Readonly<{
   version:1, config:Config, history:readonly Attempt[], read:readonly string[],
   theme:'light'|'dark'|'auto', draft:Draft|null, current:string
 }>
-const courseSetup:Setup = freeze({...initialSetup,routes:{remedial:'konsep-web',practice:'praktik-apache',advanced:'multi-domain'}})
+const courseSetup:Setup = freeze({mode:'rules',custom:null,routes:{remedial:'konsep-web',practice:'praktik-apache',advanced:'multi-domain'}})
 export const initial:State = freeze({version:1,config:{course, policy:initialPolicy, setup:courseSetup},
   history:[],read:[],theme:'light',draft:null,current:course.lessons[0].id})
 
@@ -38,9 +35,6 @@ export function checkConfig({course:c,policy,setup}:Config) {
       'Periksa ID soal. Satu modul menampung maksimal 200 soal.')
     l.questions.forEach(checkQuestion)
   }
-  ensure(['rules','demo','model'].includes(setup.mode) && (setup.mode!=='model'||setup.custom),
-    'Impor model sebelum mengaktifkannya.')
-  if (setup.custom !== null) checkModel(setup.custom)
   for (const route of destinations) {
     const target = setup.routes[route]
     ensure(target === '' || c.lessons.some(l=>l.id === target && (route!=='practice'||l.questions.length)),
@@ -54,15 +48,12 @@ export function recommend(lessons:readonly Lesson[], id:string, d:Decision, setu
   // Semua jalur membuka petunjuk tugas terlebih dahulu; siswa dapat mulai kuis dari materi.
   const action = 'read' as const
   const i = lessons.findIndex(l=>l.id===id)
-  const fixed = setup.routes[route]
+  const fixed = id==='diagnostik' && !d.incomplete ? setup.routes[route] : ''
   const target = fixed ? lessons.find(l=>l.id===fixed) :
     route === 'advanced' ? lessons[i+1] ?? lessons[i] : lessons[i]
   if (!target) return null
   const last = route==='advanced' && !fixed && target.id===id
-  const reason = route==='remedial' ? 'Model memilih paket penguatan konsep berdasarkan hasil evaluasi. Baca materi lalu kerjakan evaluasinya.' :
-    route==='practice' ? 'Model memilih tugas praktik ini berdasarkan hasil evaluasi. Baca petunjuk, lalu kerjakan kuis pendamping.' :
-    last ? 'Model memilih tantangan lanjutan. Ini modul terakhir; lanjutkan dengan skenario lain atau pengayaan.' :
-    'Gunakan pemahamanmu untuk mempelajari konsep berikutnya.'
+  const reason=d.reading || (last?'Semua submateri telah diperiksa. Ulangi praktik dengan skenario lain.':'Lanjutkan ke materi berikutnya.')
   return {moduleId:target.id,action,reason,title:target.title}
 }
 export function start(s:State, l:Lesson):State {
@@ -76,13 +67,9 @@ export function submit(s:State, date:string):State {
   const lesson = c.lessons.find(l=>l.id===draft.moduleId)
   ensure(lesson,'Materi tidak ditemukan.')
   const result = grade(draft.questions,draft.responses,policy)
-  const moduleIds = new Set(c.lessons.map(l=>l.id))
-  const previous = s.history.filter(a=>moduleIds.has(a.moduleId)).map(a=>a.result.score)
-  const input = features(result.score,result.correct,result.total,previous)
-  const diagnostic = setup.mode==='rules' && lesson.id==='diagnostik' ? topicDecision(result) : null
-  const decision = diagnostic ?? decide(setup,input,policy)
+  const decision=topicDecision(lesson,result)
   const suggestion = recommend(c.lessons,lesson.id,decision,setup)
-  const attempt = {date,title:lesson.title,moduleId:lesson.id,policy,result,decision,suggestion,rules:setup.mode==='rules'}
+  const attempt = {date,title:lesson.title,moduleId:lesson.id,policy,result,decision,suggestion,rules:true}
   return freeze({...s,current:lesson.id,history:[attempt,...s.history],draft:null})
 }
 

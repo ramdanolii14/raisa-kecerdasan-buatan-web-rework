@@ -18,11 +18,11 @@ const source2='Danu Winardi dan Dayu Destamy Ariefin · Modul Ajar Platform Komp
 
 export const course:Course = freeze({
   topic:'Web Server', level:'Fase F · Kelas XI · Semester III', school:'', curriculum:'Platform Komputasi Awan · Tujuan C.3',
-  description:'Jawab asesmen awal tentang prasyarat Web Server. Hasil model memilih paket belajar yang dikerjakan berikutnya: penguatan konsep, praktik Apache, atau tantangan multi-domain.',
+  description:'Jawab asesmen awal tentang prasyarat Web Server. Pohon keputusan memilih paket belajar yang dikerjakan berikutnya: penguatan konsep, praktik Apache, atau tantangan multi-domain.',
   lessons:[
     {
       id:'diagnostik', title:'Asesmen awal Web Server', goal:'Mengenali prasyarat instalasi paket, penyuntingan berkas, akses web dari klien, dan Apache.',
-      body:'Jawab empat pertanyaan awal ini tanpa membuka materi. Asesmen ini mengikuti pertanyaan prasyarat pada perangkat ajar dan dipakai untuk memilih langkah belajar berikutnya.\n\nSetelah jawaban dikirim, aplikasi menghitung ringkasan jawaban dan menjalankan mode rekomendasi yang dipilih pengajar. Mode aturan tidak menggunakan AI; mode demo memakai data sintetis; prediksi Tugas 4 hanya berjalan setelah model aslinya diimpor.',
+      body:'Jawab empat pertanyaan awal ini tanpa membuka materi. Asesmen ini mengikuti pertanyaan prasyarat pada perangkat ajar dan dipakai untuk memilih langkah belajar berikutnya.\n\nPohon keputusan memeriksa prasyarat secara berurutan dan menunjukkan bagian yang perlu dipelajari.',
       example:'1. Perintah untuk memasang paket server.\n2. Perintah/alat untuk menyunting berkas konfigurasi.\n3. Cara menguji halaman dari PC klien.\n4. Paket Apache yang digunakan sebagai layanan web.',
       summary:'Jawab semua pertanyaan. Hasil rekomendasi membuka salah satu paket materi dan tugas yang tersedia.',
       source:source1,

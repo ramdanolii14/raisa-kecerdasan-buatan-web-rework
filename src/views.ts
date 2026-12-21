@@ -1,6 +1,6 @@
 import type { State, Attempt } from './state.ts'
 import { validAnswer, round } from './quiz.ts'
-import { modeName } from './model.ts'
+
 
 export const esc = (v:unknown) => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
   .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
@@ -27,7 +27,7 @@ export function shell(s:State,page:number,content:string) {
   </aside>
   <div class="workspace">
     <header><div class="row"><span class="mobilebrand">${icon('Layers3',23)} Raisa</span><span class="desk">${pages[page][0]}</span></div>
-      <div class="row"><button type="button" class="bare status" data-act="model">${icon('SlidersHorizontal',16)}<span>${esc(modeName(s.config.setup))}</span></button>
+      <div class="row"><button type="button" class="bare status" data-act="tree">${icon('SlidersHorizontal',16)}<span>Pohon keputusan</span></button>
       ${tool('theme','Ganti tema',document.documentElement.dataset.theme==='dark'?'Sun':'Moon')}<button type="button" data-act="logout">Keluar</button></div>
     </header><main tabindex="-1">${content}</main></div>`
 }
@@ -125,11 +125,9 @@ export function results(s:State,n:number) {
     <strong>${r.passed?'Tuntas':'Perlu penguatan'}</strong><p>${r.correct} dari ${r.total} benar penuh · Batas ${fmt(p.pass)}</p>
     <details><summary>Perhitungan nilai</summary><p>${fmt(r.points)} ÷ ${fmt(r.max)} × 100, minimal 0. Pembulatan ${p.decimals} desimal.</p>
     <p>Bobot ${p.method==='equal'?'sama':'per soal'} · Penalti ${p.penalty}% · Parsial ${p.partial?'aktif':'nonaktif'}</p></details></section>
-    <section class="panel pad"><h2>${a.rules?(d.name==='Pohon keputusan topik' ? 'Pohon keputusan topik' : 'Aturan nilai'):d.demo?'Prediksi demo sintetis':'Prediksi model impor'}</h2>
-    ${d.error?`<p class="danger">${esc(d.error)} Prediksi tidak tersedia. Periksa model dan ulangi evaluasi.</p>${btn('model','Periksa model','Settings')}`:
-    `<h3>${esc(d.label?.title)}</h3>${a.rules?'':`<p>${esc(d.name)} · Label <b>${esc(d.label?.value)}</b></p>
-    <small>${d.demo?'Data sintetis untuk pengujian. Model Tugas 4 belum digunakan.':'Prediksi adalah estimasi berdasarkan masukan saat ini.'}</small>`}
-    <p class="lines">${esc(d.details)}</p>`}</section></div>
+    <section class="panel pad"><h2>Pohon keputusan topik</h2>
+    <h3>${esc(d.label?.title)}</h3>
+    <p class="lines">${esc(d.details)}</p></section></div>
     <section class="panel pad"><h2>Tugas pilihan rekomendasi</h2>
     ${rec&&dest&&(rec.action==='read'||dest.questions.length)?`<h3>${esc(dest.title)}</h3><p>${esc(rec.reason)}</p>
     ${btn(rec.action==='quiz'?'start':'read',rec.action==='quiz'?'Kerjakan latihan':d.label?.target==='practice'?'Lihat petunjuk tugas':'Baca materi pilihan','ArrowRight','primary flip',dest.id)}`:'<p>Rekomendasi belum tersedia. Pilih materi secara manual.</p>'}
@@ -143,6 +141,6 @@ export function progress(s:State) {
   return `<h1>Progres belajar</h1><p>Modul tuntas setelah kamu mencapai batas nilai pada evaluasi.</p>
     <div class="homegrid"><div>${list(s)}</div>${stats(s,false)}</div>
     <h2>Riwayat evaluasi</h2><section class="panel modules">${s.history.map((a,n)=>`<button class="module" data-act="result" data-id="${n}">
-      <span class="grow"><strong>${esc(a.title)}</strong><small>${dateText(a)} · ${esc(a.decision.label?.title||'Tanpa prediksi')}</small></span>
+      <span class="grow"><strong>${esc(a.title)}</strong><small>${dateText(a)} · ${esc(a.decision.label?.title||'Tanpa rekomendasi')}</small></span>
       <strong>${fmt(a.result.score)}</strong>${icon('ChevronRight')}</button>`).join('')||'<p class="pad">Belum ada evaluasi yang dikirim.</p>'}</section>`
 }

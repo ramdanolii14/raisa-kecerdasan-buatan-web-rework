@@ -1,11 +1,9 @@
-import { modelForm, applyParameters } from './model-editor.ts'
 import { ensure, freeze, validAnswer } from './quiz.ts'
 import type { Question } from './quiz.ts'
 import { checkConfig, start, submit, initial, validateState } from './state.ts'
 import type { State, Config } from './state.ts'
 import { btn, current, empty, esc, home, list, progress, quizPage, reading, results, shell } from './views.ts'
-import { settings, readForm, lessonForm, questionForm, keyFields, optionField, getModel, exampleModel, testForm } from './studio.ts'
-import { predict } from './model.ts'
+import { settings, readForm, lessonForm, questionForm, keyFields, optionField } from './studio.ts'
 import { download, migrate, pickFile, readJson } from './storage.ts'
 
 export function mount(saved:State,persist:(s:State)=>void,logout:()=>Promise<void>,signal:AbortSignal){
@@ -18,9 +16,6 @@ let page=0, tab=0, attempt=0, reader=false, bankId=''
 let pending:(()=>void)|undefined
 let timeout=0
 const bank=()=>state.config.course.lessons.find(l=>l.id===bankId)??current(state)
-const modelInput=()=>document.querySelector<HTMLTextAreaElement>('textarea[name=custom]')!
-const modeInput=()=>document.querySelector<HTMLSelectElement>('select[name=mode]')!
-
 function note(message:string,bad=false) {
   clearTimeout(timeout)
   const target=dialog.open?dialog.querySelector<HTMLElement>('.notice')!:toast
@@ -92,15 +87,8 @@ function record(input:HTMLInputElement) {
 }
 
 async function importData(action:string) {
-  const raw=await readJson(await pickFile(),action==='importModel'?300000:undefined)
-  if(!raw) return
-  if(action==='importModel'){
-    const model=getModel(raw)
-    modelInput().value=JSON.stringify(model)
-    modeInput().value='model'
-    note('Model valid. Uji prediksi lalu simpan untuk mengaktifkannya.')
-    return
-  }
+  const raw=await readJson(await pickFile())
+  if(!raw)return
   const data=JSON.parse(raw)
   if(action==='importCourse') {
     ensure(data.kind==='raisa-course-1','Gunakan berkas hasil ekspor kelas.')
@@ -150,7 +138,7 @@ async function handle(action:string,id:string,button:HTMLElement) {
       break
     }
     case 'result':attempt=+id;go(3);break
-    case 'model':tab=3;go(5);break
+    case 'tree':tab=3;go(5);break
     case 'tab':tab=+id;render();break
     case 'cancel':dialog.close();break
     case 'confirm':{const next=pending;pending=undefined;dialog.close();next?.();break}
@@ -174,17 +162,7 @@ async function handle(action:string,id:string,button:HTMLElement) {
       break
     }
     case 'delOption':ensure(dialog.querySelectorAll('.optionrow').length>2,'Minimal dua pilihan.');button.closest('.optionrow')?.remove();break
-    case 'template':
-      if(modelInput().value.trim()) confirmAction('Isi ulang editor?', 'Isi editor saat ini akan diganti dengan contoh sintetis. Model tersimpan belum berubah.', 'Gunakan contoh',()=>{modelInput().value=exampleModel()})
-      else modelInput().value=exampleModel()
-      break
-    case 'parameters':case 'testModel':{
-      ensure(modelInput().value.trim(),'Buka model atau pilih Lihat contoh terlebih dahulu.')
-      const model=getModel(modelInput().value)
-      modal(action==='parameters'?modelForm(model):testForm())
-      break
-    }
-    case 'importModel':case 'importCourse':case 'restore':await importData(action);break
+case 'importCourse':case 'restore':await importData(action);break
     case 'backup':case 'exportCourse':{
       const all=action==='backup'
       const ok=await download(all?'cadangan-raisa.json':'kelas-raisa.json',all?state:{kind:'raisa-course-1',config:c})
@@ -214,22 +192,6 @@ document.addEventListener('submit',e=>{
   e.preventDefault()
   const form=e.target as HTMLFormElement
   try {
-    if(form.dataset.form==='parameters') {
-      modelInput().value=applyParameters(getModel(modelInput().value),new FormData(form))
-      modeInput().value='model'
-      dialog.close()
-      note('Parameter diperbarui di editor. Simpan pengaturan untuk mengaktifkannya.')
-      return
-    }
-    if(form.dataset.form==='predict') {
-      const data=new FormData(form)
-      const n=(s:string)=>Number(data.get(s))
-      const correct=n('correct'),total=n('total')
-      ensure(correct<=total,'Jumlah benar melebihi jumlah soal.')
-      const {label,vector}=predict(getModel(modelInput().value),{quiz_score:n('score'),previous_average:n('avg'),attempt_count:n('count'),correct,total,incorrect:total-correct})
-      dialog.querySelector('#prediction')!.textContent=label.title+' ('+label.value+') • '+label.target+' • ['+vector.join(', ')+']'
-      return
-    }
     update(readForm(form,state.config,bank()))
   }catch(error){problem(error)}
 },{signal})

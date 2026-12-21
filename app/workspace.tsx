@@ -4,7 +4,7 @@ import {mount} from '../src/app'
 import type {State} from '../src/state'
 import {save,logout} from './actions'
 
-type User={id:string,username:string,revision:number,data:State}
+type User={class_code:string,id:string,username:string,revision:number,data:State}
 export default function Workspace({user}:{user:User}){
   useEffect(()=>{
     const controller=new AbortController()
@@ -47,5 +47,6 @@ export default function Workspace({user}:{user:User}){
     return ()=>{controller.abort();cleanup()}
   },[user])
   return <><div id="account"><span>{user.username}</span><small role="status" id="sync">Tersimpan</small></div>
+    <div className="teacherbar"><a href="/murid">Pratinjau panel murid</a><details><summary>Kode kelas</summary><p>Bagikan kode ini kepada murid setelah perubahan tersimpan.</p><code>{user.class_code}</code></details></div>
     <div id="app"/><dialog aria-label="Raisa"/><div id="toast" role="status"/></>
 }

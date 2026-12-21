@@ -23,3 +23,18 @@
  .entry{display:block}.cover{padding:24px 9%;gap:24px}.diagram{display:none}
  .cover h1{font-size:36px;margin:10px 0}.cover p{font-size:14px}.auth{padding:30px 0}
 }
+.teacherbar{margin-left:var(--side);padding:10px 4%;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.teacherbar details{max-width:100%}
+.teacherbar a,.student a{color:#156258;font-weight:600;text-underline-offset:4px}
+[data-theme=dark] .teacherbar a{color:#92dacd}
+.student main{max-width:840px;padding-bottom:64px}
+.student header{padding-inline:max(16px,calc(50% - 388px))}
+.student .paper{display:grid;gap:28px}
+.student fieldset{min-width:0;padding-top:16px}
+.student legend{padding:4px 8px;background:var(--surface);border-radius:6px}
+.student .actions{justify-content:space-between}
+.student .path{list-style:decimal;padding-left:26px;border-left:3px solid #207665}
+.student .path li{padding:6px}
+.student [role=alert]{color:var(--warn)}
+.student pre{white-space:pre-wrap}
+@media(max-width:560px){.status span{display:none}.student header{font-size:13px}}

@@ -28,6 +28,6 @@ test('Tujuan pengajar dan aturan cadangan tetap berlaku',()=>{
   const {config}=initial
   const setup={...config.setup,routes:{...config.setup.routes,advanced:'praktik-apache'}}
   assert.equal(attempt(15,{...initial,config:{...config,setup}}).history[0].suggestion.moduleId,'praktik-apache')
-  assert.equal(attempt(0,initial,'d4').history[0].decision.name,'Aturan nilai')
-  assert.equal(attempt(15,{...initial,config:{...config,setup:{...setup,mode:'demo'}}}).history[0].decision.demo,true)
+  assert.equal(attempt(7,initial,'d4').history[0].decision.incomplete,true)
+  assert.equal(attempt(15,{...initial,config:{...config,setup:{...setup,mode:'demo'}}}).history[0].decision.demo,false)
 })
