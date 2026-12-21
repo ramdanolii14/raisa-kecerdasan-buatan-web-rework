@@ -4,7 +4,8 @@ import {mkdir,readFile} from 'node:fs/promises'
 await mkdir('screenshots',{recursive:true})
 async function scenario(engine,width,height) {
   const browser=await engine.launch()
-  const page=await browser.newPage({viewport:{width,height},hasTouch:width<700})
+  const context=await browser.newContext({viewport:{width,height},hasTouch:width<700})
+  const page=await context.newPage()
   page.setDefaultTimeout(6000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -108,7 +109,7 @@ async function scenario(engine,width,height) {
     await click('Hasil Belajar')
     assert.match(await el('.score').innerText(),/^100/)
     if(width===1280){
-      const other=await page.context().newPage()
+      const other=await context.newPage()
       await other.goto('http://localhost:3000/')
       await other.getByRole('button',{name:'Ganti tema'}).waitFor()
       await click('Ganti tema')
