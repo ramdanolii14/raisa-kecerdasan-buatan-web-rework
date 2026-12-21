@@ -4,17 +4,37 @@ Aplikasi belajar Web Server kelas XI dengan Next.js App Router, TypeScript, dan 
 
 ## Menjalankan aplikasi
 
-Gunakan Node.js 24, npm, dan Docker Compose. Dari direktori proyek jalankan perintah berikut.
+Gunakan Node.js 24, npm, dan PostgreSQL. Jika sudah memiliki basis data untuk Raisa, langsung lanjut ke pengaturan koneksi.
+
+### PostgreSQL lokal di Ubuntu atau Debian
 
 ```sh
-cp .env.example .env.local
-docker compose up -d --wait db
+sudo apt update
+sudo apt install postgresql postgresql-client
+sudo systemctl enable --now postgresql
+sudo -u postgres createuser --pwprompt raisa
+sudo -u postgres createdb --owner=raisa raisa
+```
+
+Buat pengguna dan basis data sekali saja. Simpan kata sandi yang diminta oleh createuser.
+
+### Pengaturan koneksi
+
+Salin `.env.example` ke `.env.local` dengan `cp -n .env.example .env.local`. Isi `DATABASE_URL` dengan alamat PostgreSQL yang dipakai. Untuk instalasi lokal, ganti `PASSWORD` dengan kata sandi pengguna raisa. Gunakan pengodean URL untuk karakter khusus.
+
+```env
+DATABASE_URL=postgresql://raisa:PASSWORD@127.0.0.1:5432/raisa
+```
+
+Dari direktori proyek jalankan perintah berikut.
+
+```sh
 npm ci
 npm run db:init
 npm run dev
 ```
 
-Buka [localhost:3000](http://localhost:3000), pilih **Buat akun baru**, lalu mulai asesmen. Tidak ada akun bawaan. Jika sudah memiliki PostgreSQL, lewati Docker dan isi DATABASE_URL di .env.local dengan koneksi basis data kosong. Perintah db:init membuat tabel dan indeks yang belum ada. Volume pgdata tetap ada setelah docker compose down.
+Perintah db:init membuat tabel dan indeks yang belum ada. Buka [localhost:3000](http://localhost:3000), pilih **Buat akun baru**, lalu mulai asesmen.
 
 ## Menggunakan Raisa
 
@@ -31,7 +51,7 @@ Raisa dirancang untuk latihan mandiri. Pemilik akun dapat menyunting kelas dan m
 
 Server Actions memvalidasi sesi dan isi cadangan sebelum memperbarui PostgreSQL. Setiap akun memiliki satu dokumen JSONB dengan batas 4.000.000 byte. Nomor revisi mencegah tab lama menimpa data baru. Jika penyimpanan gagal, ekspor cadangan dari tab tersebut sebelum memuat ulang. Sesi berlaku 14 hari. Simpan kata sandi dengan baik karena belum tersedia pemulihan lewat email.
 
-Untuk produksi, siapkan PostgreSQL persisten dengan kredensial khusus, aktifkan HTTPS dan APP_HTTPS=true, lalu jalankan npm run db:init, npm run build dan npm start. Jalankan server dari direktori proyek agar assets/icons.svg tersedia. Jangan memakai kredensial Compose di produksi. Batasi pendaftaran pada jaringan kelas jika diperlukan dan jadwalkan pencadangan PostgreSQL.
+Untuk produksi, siapkan PostgreSQL persisten dengan kredensial khusus, aktifkan HTTPS dan APP_HTTPS=true, lalu jalankan npm run db:init, npm run build dan npm start. Jalankan server dari direktori proyek agar assets/icons.svg tersedia. Batasi pendaftaran pada jaringan kelas jika diperlukan dan jadwalkan pencadangan PostgreSQL.
 
 ## Pengujian
 

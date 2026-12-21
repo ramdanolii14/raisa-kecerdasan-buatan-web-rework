@@ -6,22 +6,23 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 18
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: raisa
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 4s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:test@localhost:5432/raisa
+      DATABASE_URL: postgres://raisa:test@127.0.0.1:55432/raisa
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - name: Jalankan PostgreSQL lokal untuk pengujian
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql postgresql-client
+          bin="$(pg_config --bindir)"
+          printf '%s\n' test > "$RUNNER_TEMP/pgpass-init"
+          "$bin/initdb" -D "$RUNNER_TEMP/pgdata" -U raisa --auth=scram-sha-256 --pwfile="$RUNNER_TEMP/pgpass-init"
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$RUNNER_TEMP/postgres.log" -o "-h 127.0.0.1 -p 55432 -k $RUNNER_TEMP" -w start
+          PGPASSWORD=test "$bin/createdb" -h 127.0.0.1 -p 55432 -U raisa raisa
       - run: npm ci --no-audit --no-fund
       - run: npm run db:init
       - run: npm test
