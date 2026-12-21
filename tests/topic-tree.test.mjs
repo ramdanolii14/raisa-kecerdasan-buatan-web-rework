@@ -51,3 +51,26 @@ test('Bank standar berisi 40 soal dan migrasi hanya berjalan satu kali',async()=
   const edited={...upgraded,lessons:upgraded.lessons.map(l=>({...l,questions:l.questions.slice(0,9)}))}
   assert.deepEqual(currentCourse(edited),edited)
 })
+
+test('Kredit penuh melanjutkan jalur, kredit parsial dan nol memilih deskripsi salah',async()=>{
+  const {topicDecision,feedbackFor}=await import('../src/topic-tree.ts')
+  const {grade,checkQuestion}=await import('../src/quiz.ts')
+  const lesson=initial.config.course.lessons[1]
+  const questions=lesson.questions.map((q,i)=>({...q,kind:'multi',options:['A','B','C'],keys:['A','B'],
+    correctFeedback:'Benar '+i,wrongFeedback:'Tinjau '+i,explanation:''}))
+  const policy={...initial.config.policy,partial:true}
+  for(const [answer,credit] of [[['A'],0.5],[['C'],0],[['A','B'],1]]){
+    const responses=Object.fromEntries(questions.map((q,i)=>[q.id,i===1?answer:q.keys]))
+    const result=grade([...questions].reverse(),responses,policy)
+    const decision=topicDecision({...lesson,questions},result)
+    assert.equal(decision.steps[0].feedback,'Benar 0')
+    assert.equal(decision.steps[1].credit,credit)
+    assert.equal(decision.steps[1].feedback,credit===1?'Benar 1':'Tinjau 1')
+    assert.equal(decision.steps.length,credit===1?questions.length:2)
+    assert.equal(feedbackFor(questions[2],1),'Benar 2')
+    assert.equal(decision.label.target,credit===1?'advanced':'remedial')
+  }
+  assert.throws(()=>checkQuestion({...questions[0],wrongFeedback:'  '}))
+  assert.throws(()=>checkQuestion({...questions[0],correctFeedback:'a'.repeat(1501)}))
+  assert.throws(()=>checkQuestion({...questions[0],correctFeedback:undefined}))
+})

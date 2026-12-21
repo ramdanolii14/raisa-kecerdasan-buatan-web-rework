@@ -1,3 +1,4 @@
+import DecisionPath from './decision-path'
 import {db} from '../lib/db'
 import {StudentForm} from './accounts'
 import {logout} from './actions'
@@ -34,7 +35,7 @@ export default async function Teacher({user,view}:{user:User,view:string}){
             <details key={id}><summary>{r.title} · {r.score}/100 · {r.decision.focus||r.suggestion?.title||r.decision.label.title}</summary>
               <small>{submitted_at.toLocaleString('id-ID',{timeZone:'Asia/Makassar'})} WITA · {r.correct} dari {r.total} benar penuh</small>
               <h3>Jalur pohon keputusan</h3>
-              <ol>{r.decision.details.split('\n').map((step:string,i:number)=><li key={i}>{step}</li>)}</ol>
+              <DecisionPath decision={r.decision}/>
               <b>{r.decision.label.title}</b><p>{r.suggestion?.reason}</p>
               <p>Modul tujuan: {r.suggestion?.title}</p>
             </details>)}

@@ -107,12 +107,36 @@ Pohon ini deterministik untuk bank soal, pilihan soal dan kredit yang sama. Caba
 1. Buka **Pengaturan > Materi**. Periksa urutan modul. Untuk modul biasa, urutan ini menentukan tujuan ketika semua soal benar. Setiap modul memiliki ID tetap walaupun judulnya berubah.
 2. Buka **Bank soal**. Pilih modul. Tambahkan atau sunting pertanyaan, kunci, bobot dan pembahasan.
 3. Isi **Judul submateri** dengan kompetensi spesifik, misalnya `Membaca status Apache`. Gunakan maksimal 140 karakter. Dua soal dengan judul sama tetap diperiksa sebagai dua simpul berbeda karena ID soal menjadi kunci.
-4. Isi **Bacaan jika jawaban belum tepat** dengan penjelasan atau latihan singkat, maksimal 5.000 karakter. Bidang ini menentukan teks rekomendasi. Bidang **Pembahasan** menjelaskan jawaban saat ulasan soal diaktifkan. Keduanya dapat berbeda.
+4. Tentukan kunci lalu tulis **Deskripsi jika jawaban benar** dan **Deskripsi jika jawaban salah**. Isi **Bacaan jika jawaban belum tepat** dengan penjelasan atau latihan singkat, maksimal 5.000 karakter. Bidang ini menentukan teks rekomendasi. Bidang opsional **Pembahasan tambahan** menjelaskan jawaban saat ulasan soal diaktifkan. Keduanya dapat berbeda.
 5. Pindahkan prasyarat paling mendasar ke atas menggunakan **Naikkan soal** dan **Turunkan soal**. Urutan di layar guru tetap dipakai meskipun urutan tampil di perangkat murid diacak.
 6. Buka **Penilaian**. Gunakan batas soal 0 bila setiap simpul harus diuji. Pengaturan batas tuntas memengaruhi status nilai. Pengaturan kredit parsial dapat memengaruhi apakah jawaban memperoleh kredit penuh.
 7. Buka **Pohon keputusan**, perluas judul modul, dan cocokkan daftar berurutan dengan prioritas yang direncanakan. Untuk mengubah isi simpul, kembali ke **Bank soal**.
 8. Pilih tujuan **Penguatan**, **Praktik**, dan **Tantangan**, lalu klik **Simpan tujuan**. Tunggu status **Tersimpan**. Jika kelas dibuka pada dua tab, perubahan dengan revisi lama ditolak agar salinan lama tidak menimpa perubahan baru.
 9. Uji dengan akun murid terpisah. Guru tidak dapat mengerjakan soal menggunakan sesi guru. Setelah murid mengirim, buka **Hasil Belajar** dan perluas salah satu evaluasi.
+
+### Menulis deskripsi untuk setiap cabang
+
+Buka **Pengaturan > Bank soal > Tambah soal** atau **Edit soal**. Pilih jenis soal, isi pertanyaan, lalu tetapkan kunci. Editor meminta dua deskripsi untuk setiap soal yang dibuat atau disimpan ulang. Contoh untuk soal tentang penyunting berkas konfigurasi di Debian berikut dapat disesuaikan dengan kelas.
+
+| Isian guru | Contoh |
+| --- | --- |
+| Judul submateri | Menyunting konfigurasi |
+| Pertanyaan | Penyunting teks apa yang digunakan di Jobsheet 1 untuk membuka berkas konfigurasi? |
+| Kunci teks | nano |
+| Deskripsi jika jawaban benar | Kamu sudah mengenali alat untuk menyunting berkas. Selanjutnya periksa cara menguji server dari klien. |
+| Deskripsi jika jawaban salah | Bedakan perintah untuk memasang paket dan program untuk menyunting berkas. Tinjau kembali langkah membuka daftar sumber paket. |
+| Bacaan jika jawaban belum tepat | Buka bagian Memasang paket dan menyunting berkas. Identifikasi nama program dan jalur berkas pada contoh perintah. |
+| Pembahasan tambahan | Pada perintah nano /etc/apt/sources.list, nano adalah penyunting dan bagian berikutnya adalah berkas yang dibuka. |
+
+Setelah menyimpan, buka **Pengaturan > Pohon keputusan**, lalu perluas modul. Periksa kedua pesan dan urutan prasyarat. Gunakan pesan pendek yang memberi petunjuk spesifik. Jangan menulis kunci dalam deskripsi cabang jika kunci ingin dirahasiakan. Pesan pada jalur tetap terlihat ketika ulasan soal dimatikan.
+
+**Kontrak data.** `Question.correctFeedback` dan `Question.wrongFeedback` adalah dua string berpasangan. Masing-masing maksimal 1.500 karakter setelah editor membuang spasi di awal dan akhir. `checkQuestion` menolak pasangan yang hanya berisi satu nilai, teks kosong, atau teks terlalu panjang. Soal lama tanpa kedua properti tetap dapat digunakan. Editor mengisi pesan standar yang dapat diganti guru. Kolom `explanation` dapat dikosongkan bila kedua deskripsi tersedia.
+
+**Pemilihan cabang.** Server memanggil `grade` lebih dahulu. Fungsi `feedbackFor(q, credit)` memilih `correctFeedback` jika kredit tepat 1 dan `wrongFeedback` jika kredit di bawah 1. Skor parsial tetap dihitung dalam nilai dan ditandai sebagai sebagian benar. Teks guru tidak diparsing sebagai aturan. Mengganti deskripsi saja tidak mengubah kunci, nilai, urutan atau tujuan modul.
+
+**Penyimpanan.** Setiap simpul yang dilewati disimpan dalam `report.decision.steps` dengan `id`, `topic`, `credit` dan `feedback` terpilih. Komponen [DecisionPath](app/decision-path.tsx) merender data yang sama bagi guru dan murid. Untuk laporan lama tanpa langkah terstruktur, komponen menampilkan `decision.details`. Mengubah isi pesan tidak mengubah hasil terdahulu.
+
+**Jalur dan ulasan.** Jika soal pertama benar dan soal kedua salah, jalur menampilkan pesan benar soal pertama lalu pesan salah soal kedua. Soal ketiga dan seterusnya tetap dinilai. Saat `policy.review` aktif, setiap elemen `report.review` juga memuat pesan sesuai jawaban, termasuk soal sesudah titik berhenti. Saat opsi itu mati, daftar ulasan kosong. Pesan cabang yang tidak dipilih tidak disertakan dalam hasil murid.
 
 ### Bentuk konfigurasi dan lokasi data
 

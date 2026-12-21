@@ -1,4 +1,4 @@
-import {destinations,subtopic,readingFor} from './topic-tree.ts'
+import {destinations,subtopic,readingFor,feedbackFor} from './topic-tree.ts'
 import { btn, esc, icon, tool, typeNames, empty } from './views.ts'
 import type { State, Config } from './state.ts'
 import type { Lesson } from './course.ts'
@@ -54,7 +54,9 @@ function treePanel(c:Config){
   const {setup:s,course:k}=c
   return `<form data-form="setup" class="panel pad"><h2>Pohon keputusan</h2>
     <p>Setiap soal memeriksa satu submateri. Jawaban benar penuh membawa murid ke prasyarat berikutnya. Jika jawaban belum tepat, pemeriksaan berhenti dan murid menerima bacaan untuk submateri itu. Atur urutan dan bacaan di Bank soal.</p>
-    ${k.lessons.map(l=>`<details><summary>${esc(l.title)}</summary><ol>${l.questions.map(q=>`<li>${esc(subtopic(q))}</li>`).join('')}</ol>${l.questions.length?'Semua benar: lanjut ke materi berikutnya.':'Tambahkan soal untuk mengaktifkan evaluasi.'}</details>`).join('')}
+    ${k.lessons.map(l=>`<details><summary>${esc(l.title)}</summary><ol>${l.questions.map(q=>`<li class="branch-summary"><strong>${esc(subtopic(q))}</strong>
+      <p class="lines"><b>Benar</b> · ${esc(feedbackFor(q,1))}</p>
+      <p class="lines"><b>Salah atau sebagian benar</b> · ${esc(feedbackFor(q,0))}</p></li>`).join('')}</ol>${l.questions.length?'Semua benar: lanjut ke materi berikutnya.':'Tambahkan soal untuk mengaktifkan evaluasi.'}</details>`).join('')}
     <h3>Tujuan asesmen awal</h3><p>Prasyarat dasar yang belum terpenuhi mengarah ke penguatan. Jika soal d4 menjadi kesalahan pertama dan d1, d2, d3 benar penuh, murid mendapat praktik. Semua benar mengarah ke tantangan.</p>
     ${destinations.map(d=>`<label>${titles[d]}<select name="${d}">${opt('',defaults[d],s.routes[d])}${k.lessons.filter(l=>d!=='practice'||l.questions.length).map(l=>opt(l.id,(d==='practice'?'Tugas • ':'Materi • ')+l.title,s.routes[d])).join('')}</select></label>`).join('')}
     ${save('Simpan tujuan')}</form>`
@@ -84,10 +86,19 @@ export function questionForm(q?:Question) {
   <div class="columns"><label>Jenis jawaban<select name="kind">${Object.entries(typeNames).map(([k,v])=>opt(k,v,q?.kind??'single')).join('')}</select></label>
   ${number('weight','Bobot soal',q?.weight??1,0.01,1000)}</div>${area('prompt','Pertanyaan',q?.prompt,2,2000)}
   ${field('topic','Judul submateri',q?.topic??(q?subtopic(q).slice(0,140):''),140,false)}
-  ${area('reading','Bacaan jika jawaban belum tepat',q?readingFor(q):'',4,5000,false)}
-  <small>Jika kosong, judul mengikuti soal dan bacaan memakai ringkasan modul.</small>
   <div id="keys">${keyFields(q?.kind??'single',q)}</div>
-  ${area('explanation','Pembahasan',q?.explanation,2,3000)}${actions('Simpan soal')}</form>`
+  <fieldset class="branch-editor"><legend>Deskripsi hasil jawaban</legend>
+    <small>Setelah evaluasi dikirim, murid melihat deskripsi sesuai jawabannya. Hindari menuliskan kunci di sini.</small>
+    ${area('correctFeedback','Deskripsi jika jawaban benar',q?feedbackFor(q,1):'',3,1500)}
+    <small>Jelaskan kemampuan yang sudah dikuasai. Pemeriksaan berlanjut ke soal berikutnya.</small>
+    ${area('wrongFeedback','Deskripsi jika jawaban salah',q?feedbackFor(q,0):'',3,1500)}
+    <small>Terangkan apa yang perlu diperbaiki. Kredit sebagian juga memakai deskripsi ini. Kesalahan pertama menentukan fokus belajar.</small>
+  </fieldset>
+  ${area('reading','Bacaan jika jawaban belum tepat',q?readingFor(q):'',3,5000,false)}
+  <small>Jika kosong, judul mengikuti soal dan bacaan memakai ringkasan modul.</small>
+  ${area('explanation','Pembahasan tambahan (opsional)',q?.explanation,2,3000,false)}
+  <small>Pembahasan hanya muncul saat ulasan soal diaktifkan.</small>
+  ${actions('Simpan soal')}</form>`
 }
 export function keyFields(kind:Question['kind'],q?:Question) {
   if(kind==='text') return area('keys','Kunci jawaban, satu alternatif per baris',q?.keys.join('\n'),3,15030)+toggle('exact','Bedakan huruf besar dan kecil',q?.exact??false)
@@ -114,7 +125,9 @@ export function readForm(form:HTMLFormElement,config:Config,l:Lesson):Config {
       const options=data.getAll('option').map(v=>String(v).trim())
       const keys=kind==='number'?[get('key')]:kind==='text'?get('keys').split('\n').map(v=>v.trim()).filter(Boolean):
         options.filter((_,i)=>rows[i].querySelector('input:checked'))
-      const q:Question={id,kind,topic:get('topic')||undefined,reading:get('reading')||undefined,prompt:get('prompt'),explanation:get('explanation'),options,keys,
+      const q:Question={id,kind,topic:get('topic')||undefined,reading:get('reading')||undefined,prompt:get('prompt'),
+        correctFeedback:get('correctFeedback'),wrongFeedback:get('wrongFeedback'),
+        explanation:get('explanation'),options,keys,
         exact:data.has('exact'),tolerance:Number(get('tolerance')),weight:Number(get('weight'))}
       checkQuestion(q)
       return put({...l,questions:form.dataset.id?l.questions.map(v=>v.id===id?q:v):[...l.questions,q]})

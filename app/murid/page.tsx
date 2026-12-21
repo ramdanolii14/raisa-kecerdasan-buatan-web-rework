@@ -1,3 +1,4 @@
+import DecisionPath from '../decision-path'
 import Reading from './reading'
 import {classroom} from '../../lib/classroom'
 import {db} from '../../lib/db'
@@ -7,7 +8,7 @@ import type {Question} from '../../src/quiz'
 import type {Lesson} from '../../src/course'
 
 type Query={lesson?:string,quiz?:string,result?:string,error?:string}
-type Review={prompt:string,answer:string[],credit:number,explanation:string}
+type Review={prompt:string,answer:string[],credit:number,feedback?:string,explanation:string}
 export default async function Student({searchParams}:{searchParams:Promise<Query>}){
   const query=await searchParams
   const {user,config,owner,teacher,fingerprint}=await classroom()
@@ -34,13 +35,15 @@ export default async function Student({searchParams}:{searchParams:Promise<Query
         <section className="panel pad"><h2>{report.title}</h2>
           <div className="score">{report.score} / 100</div><p>{report.correct} dari {report.total} jawaban benar penuh</p></section>
         <section className="panel pad"><h2>Jalur pohon keputusan</h2>
-          <ol className="path">{report.decision.details.split('\n').map((step:string,i:number)=><li key={i}>{step}</li>)}</ol>
+          <DecisionPath decision={report.decision}/>
           <small>Rekomendasi submateri</small>
           <h2>{report.decision.focus??report.suggestion?.title}</h2>
           <p className="lines">{report.suggestion?.reason}</p>
           {target&&<a href={'/murid?lesson='+target.id}>Buka {target.title}</a>}</section>
         {report.review.length>0&&<section className="panel pad"><h2>Pembahasan</h2>{report.review.map((item:Review,i:number)=>
-          <details key={i}><summary>{item.prompt}</summary><p>Jawabanmu: {item.answer.join(', ')}</p><p>{item.explanation}</p></details>)}</section>}
+          <details key={i}><summary>{item.prompt}</summary><p>Jawabanmu: {item.answer.join(', ')}</p><b>{item.credit===1?'Benar':item.credit>0?'Sebagian benar':'Salah'}</b>
+          {item.feedback&&<p className="lines">{item.feedback}</p>}
+          {item.explanation&&<p className="lines">{item.explanation}</p>}</details>)}</section>}
         {lesson&&<a href={'/murid?lesson='+lesson.id}>Baca kembali sebelum mengulang</a>}</>:query.quiz?
         attempt&&lesson&&attempt.fingerprint===fingerprint?
         <form action={finish} className="paper"><h1>{lesson.title}</h1>

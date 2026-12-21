@@ -60,3 +60,9 @@
 .student .chapter p,.student .recap p{margin-top:12px}
 .student .reading pre{padding:16px;background:#143c38;color:#f0f9f4;border-radius:10px;line-height:1.65;overflow-wrap:anywhere}
 .student .reading .citation{color:var(--muted);font-size:14px;margin-top:8px}
+.branch-editor{display:grid;gap:10px;border:1px solid var(--border);padding:16px;border-radius:12px;min-width:0}
+.branch-editor legend{font-size:16px;padding:0 6px}
+.branch-editor label{margin:0}
+.branch-summary,.branch-path li{padding:10px 0}
+.branch-summary p,.branch-path p{margin:4px 0}
+.branch-path small{font-weight:650;color:var(--ink)}

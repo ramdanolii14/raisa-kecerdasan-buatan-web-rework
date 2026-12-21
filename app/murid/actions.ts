@@ -2,6 +2,7 @@
 import {redirect} from 'next/navigation'
 import {classroom} from '../../lib/classroom'
 import {db} from '../../lib/db'
+import {feedbackFor} from '../../src/topic-tree'
 import {initial,submit} from '../../src/state'
 import {prepare,validAnswer,type Question} from '../../src/quiz'
 
@@ -38,7 +39,7 @@ export async function finish(form:FormData){
   const state=submit({...initial,config,draft:{moduleId:draft.module_id,questions,responses,index:0}},new Date().toISOString())
   const {title,result,decision,suggestion}=state.history[0]
   const report={title,score:result.score,total:result.total,correct:result.correct,decision,suggestion,
-    review:config.policy.review?result.rows.map(r=>({prompt:r.q.prompt,answer:r.answer,credit:r.credit,explanation:r.q.explanation})):[]}
+    review:config.policy.review?result.rows.map(r=>({prompt:r.q.prompt,answer:r.answer,credit:r.credit,feedback:feedbackFor(r.q,r.credit),explanation:r.q.explanation})):[]}
   await db.query(`UPDATE student_attempts SET submitted_at=now(),report=$1,questions=NULL
     WHERE id=$2 AND student_id=$3 AND owner_id=$4 AND submitted_at IS NULL`,[JSON.stringify(report),id,user.id,owner])
   redirect('/murid?result='+id)

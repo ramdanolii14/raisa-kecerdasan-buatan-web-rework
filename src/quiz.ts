@@ -1,6 +1,8 @@
 export type Question = Readonly<{
   id: string
   kind: 'single' | 'multi' | 'text' | 'number'
+  correctFeedback?:string
+  wrongFeedback?:string
   topic?:string
   reading?:string
   prompt: string
@@ -69,9 +71,12 @@ const normalize = (v: string, exact: boolean) =>
   exact ? v.trim() : v.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id')
 
 export function checkQuestion(q: Question) {
+  const legacy=q.correctFeedback===undefined&&q.wrongFeedback===undefined
+  ensure(legacy||(validText(q.correctFeedback??'',1500)&&validText(q.wrongFeedback??'',1500)),
+    'Lengkapi deskripsi benar dan salah, masing-masing maksimal 1.500 karakter.')
   ensure((q.topic===undefined||validText(q.topic,140))&&(q.reading===undefined||validText(q.reading,5000)),'Periksa judul dan isi submateri.')
-  ensure(validId(q.id) && validText(q.prompt, 2000) && validText(q.explanation, 3000),
-    'Pertanyaan dan pembahasan wajib diisi.')
+  ensure(validId(q.id) && validText(q.prompt, 2000) && (validText(q.explanation, 3000)||(!legacy&&q.explanation==='')),
+    'Periksa ID, pertanyaan dan panjang pembahasan.')
   ensure(between(q.weight, 0.01, 1000) && between(q.tolerance, 0, 1e9) && typeof q.exact === 'boolean',
     'Bobot harus 0,01 sampai 1.000 dan toleransi tidak boleh negatif.')
   ensure(Array.isArray(q.keys) && between(q.keys.length, 1, 30) && q.keys.every(k => validText(k, 500)) &&
