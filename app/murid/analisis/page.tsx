@@ -1,4 +1,4 @@
-import {ArrowRight,BookOpen,ChartColumn,CheckCircle2,Target} from 'lucide-react'
+import {ArrowRight,BookOpen,ChartColumn,Layers,Target} from 'lucide-react'
 import Navbar from '../../navbar'
 import {classroom} from '../../../lib/classroom'
 import {db} from '../../../lib/db'
@@ -12,14 +12,15 @@ export default async function Analysis(){
     FROM student_attempts WHERE student_id=$1 AND owner_id=$2 AND submitted_at IS NOT NULL
     AND archived_at IS NULL AND module_id=ANY($3::text[])
     ORDER BY module_id,submitted_at DESC,id DESC`,[user.id,owner,modules.map(m=>m.id)])
-  const {items,completed,average,high}=await studyPlan(modules,Object.fromEntries(rows.map(r=>[r.module_id,r])))
+  const {items,completed,average}=await studyPlan(modules,Object.fromEntries(rows.map(r=>[r.module_id,r])))
+  const category=average===null?null:average<60?'Rendah':average<80?'Sedang':'Tinggi'
   const ranked=items.filter(m=>m.priority!==null).sort((a,b)=>a.priority!-b.priority!)
   const missing=items.find(m=>m.score===null)
   return <div className="student">
     <Navbar role="student" active="Analisis" name={user.full_name||user.username}/>
     <main className="overview analysis">
       <div className="page-intro"><small>{config.course.topic}</small><h1>Analisis belajar</h1>
-        <p>Prediksi kemampuan dari model Decision Tree memakai nilai dan jumlah jawaban benar penuh pada percobaan terakhir setiap modul.</p>
+        <p>Kategori mengikuti rata-rata nilai terakhir dari modul yang sudah dikerjakan. Decision Tree memprediksi kemampuan per modul dari nilai dan jumlah jawaban benar penuh.</p>
       </div>
       {completed===0?<section className="panel blank">
         <ChartColumn size={36}/><h2>Belum ada hasil evaluasi</h2>
@@ -29,7 +30,7 @@ export default async function Analysis(){
         <div className="figures">
           <div><BookOpen/><span>Modul dikerjakan</span><b>{completed} / {items.length}</b></div>
           <div><ChartColumn/><span>Rata-rata nilai</span><b>{average?.toLocaleString('id-ID')}</b></div>
-          <div><CheckCircle2/><span>Kategori Tinggi</span><b>{high} modul</b></div>
+          <div><Layers/><span>Kategori</span><b>{category}</b></div>
         </div>
         <section className="panel analysis-panel">
           <h2>Nilai dan prediksi kemampuan</h2>
